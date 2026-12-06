@@ -122,6 +122,20 @@ Exemple :
 La fonction "toDF" n'existe pas directement sur le type "Seq", mais elle est disponible grâce à l'import implicite de
 "spark.implicits._".
 
+# Partie 2 : connexion Postgres
+
+Pour lancer postgreSQL:
+
+```bash
+docker compose up -d postgres
+```
+
+Ensuite:
+
+```bash
+while (-not (docker compose exec postgres pg_isready -U postgres -d nyc_taxi)) { Start-Sleep -Seconds 2 }
+```
+
 # Sources
 
 - [écrire des tests scala](https://docs.scala-lang.org/toolkit/testing-suite.html)

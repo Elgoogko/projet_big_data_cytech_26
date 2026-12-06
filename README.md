@@ -1,5 +1,11 @@
 # Projet Big Data
 
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Scala](https://camo.githubusercontent.com/4c5defcefcbd7655de2f634c451a4434ad29ba85095e96b268310373546eb33a/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f7363616c612d2532334443333232462e7376673f7374796c653d666f722d7468652d6261646765266c6f676f3d7363616c61266c6f676f436f6c6f723d7768697465)
+
+![Python](https://img.shields.io/badge/python-%3E3.10-3776AB?style=flat-square&logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/uv-package%20manager-DE5FE9?style=flat-square&logo=uv&logoColor=white)
+![sbt](https://img.shields.io/badge/sbt-build%20tool-DC322F?style=flat-square&logo=scala&logoColor=white)
 ## Sommaire
 <img src="https://upload.wikimedia.org/wikipedia/commons/f/f8/CY_Tech.svg" align="right"
      alt="Logo CY Tech" width="170">
@@ -25,14 +31,47 @@ Projet Big Data de l'année 2024-2025 de CY Tech réalisé par :
 
 ## Lancer le projet
 Avant tout, veillez d'abord lancer les conteneurs docker:
-```
+
+```bash
 docker compose up
 ```
 
-Et ajouter le .env : 
-```
+Et ajouter le. Env :
+
+```bash
 cp .env.example .env
 ```
+
+### Traitements des données
+
+Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
+
+- RustFS est en cours d'exécution
+- Les fichiers ```.parquet``` sont bien inclus dans RustFS
+
+Pour lancer le processus complet de traitement des données, il faut exécuter :
+Il faut d'abord s'assurer que le conteneur docker RustFS est lancé avec les parquets validés. Ensuite, il faut lancer la
+commande suivante :
+
+```bash
+cd spark_data_integration_exercice2
+sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F>"
+```
+
+Avec:
+
+- ```--config``` (raccourci ```-c```) : le nom de la configuration par défaut. En chemin relatif : cherche dans les
+  configurations par défaut dans "ressources". Exemple : ```-c config.yaml``` va chercher le fichier ```config.yaml```
+  sous ```spark_data_integration_exercice2/src/main/resources```, sinon donner le chermin complet depuis la racine du
+  disque.
+- ```--env``` (raccourci ```-e```) : le chemin vers le fichier .env. En chemin relatif : cherche dans le dossier
+  courant. Exemple : ```-e .env``` va chercher le fichier ```.env``` dans le dossier courant, sinon donner le chemin
+  complet depuis la racine du disque.
+- ```--verbose``` (raccourci ```-v```) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
+  mode).
+     - ```N``` : Seulement le début et la fin du programme seront affichés
+     - ```M``` : Affiche les logs d'étapes (normalisation, validation, lecture...)
+     - ```F``` : Affiche tous les logs possibles.
 
 ### Ouvrir RustFS
 RustFS peut être accédé sur `http://localhost:9001` en s'authentifiant avec:  
@@ -42,28 +81,41 @@ RustFS peut être accédé sur `http://localhost:9001` en s'authentifiant avec:
 
 ### Téléchargement des données
 Pour télécharger les fichiers parquet des N derniers mois disponibles (par défaut à 3) dans RustFS :
-```
+
+```bash
 cd spark_data_integration
-sbt "run --nb-months N"
+sbt "run --nb-months <N>"
 ```
 
 ### Data Warehouse PostgreSQL (Modèle en flocon)
 #### 1. Démarrer PostgreSQL
 Pour démarrer uniquement la base de données :
-```
+
+```bash
 docker compose up -d postgres
 ```
 
-Attendre que la base soit prête avant de lancer les scripts :
-```
+Attendre que la base soit prête avant de lancer les scripts
+
+_Linux_
+
+```bash
 until docker compose exec postgres pg_isready -U postgres -d nyc_taxi; do sleep 2; done
 ```
-#### 2. Créer les tables du modèle en flocon et leurs contraintes
+
+_Windows_
+
+```bash
+while (-not (docker compose exec postgres pg_isready -U postgres -d nyc_taxi)) { Start-Sleep -Seconds 2 }
 ```
+#### 2. Créer les tables du modèle en flocon et leurs contraintes
+
+```bash
 docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1 < spark_data_integration_exercice3/creation.sql
 ```
 #### 3. Insérer les données de référence (vendeurs, zones, dates, heures).
-```
+
+```bash
 docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1 < spark_data_integration_exercice3/insertion.sql
 ```
 #### Informations de connexion 
