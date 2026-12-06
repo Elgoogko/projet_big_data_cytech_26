@@ -84,7 +84,10 @@ object Config extends AppLogger {
     "raw_local_path" -> "data/raw",
     "processed_local_path" -> "data/processed",
     "quarantine_local_path" -> "data/quarantine"
-  )
+  ),
+      "jdbc" -> Map(
+        "postgres_url" -> "jdbc:postgresql://localhost:5432/nyc_taxi_db"
+      )
     )
   )
 
@@ -107,7 +110,7 @@ object Config extends AppLogger {
    * @param path chemin vers le fichier de configuration
    */
   def init(path: String): Unit = {
-    configPath = LocalFilesController.ressourcesRoot.resolve(path)
+    configPath = Path.of(path)
   }
 
   // Chargement paresseux et unique de l'arbre complet

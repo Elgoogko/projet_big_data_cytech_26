@@ -1,0 +1,50 @@
+package fr.cytech.integration.utils
+
+import io.github.cdimascio.dotenv.Dotenv // équivalent de la bibliothèque Dotenv de python
+
+/** Classe utilitaire qui contrôle le dotenv
+  */
+object DotenvController extends AppLogger {
+
+  /** Lecture du fichier .env et redirection vers les valeurs par défaut si les
+    * clés ne sont pas trouvées.
+    *
+    * @param dotenv_path
+    *   Chemin vers le .env
+    * @return
+    *   clés d'accès
+    */
+  def readDotEnv(dotenv_path: String): Map[String, String] = {
+    val dotenv: Dotenv = Dotenv
+      .configure()
+      .directory(".")
+      .filename(".env")
+      .ignoreIfMissing()
+      .load()
+
+    // Cherche d'abord dans le .env, puis dans les variables système (sys.env)
+    val accessKey = Option(dotenv.get("S3_ACCESS_KEY"))
+      .getOrElse(throw new RuntimeException("Variable S3_ACCESS_KEY manquante"))
+
+    val secretKey = Option(dotenv.get("S3_SECRET_KEY"))
+      .getOrElse(throw new RuntimeException("Variable S3_SECRET_KEY manquante"))
+
+    val jdbcUsername = Option(dotenv.get("POSTGRES_USERNAME"))
+      .getOrElse(
+        throw new RuntimeException("Variable POSTGRES_USERNAME manquante")
+      )
+
+    val jdbcPassword = Option(dotenv.get("POSTGRES_PASSWORD"))
+      .getOrElse(
+        throw new RuntimeException("Variable POSTGRES_PASSWORD manquante")
+      )
+
+    Map(
+      "accessKey" -> accessKey,
+      "secretKey" -> secretKey,
+      "jdbcUsername" -> jdbcUsername,
+      "jdbcPassword" -> jdbcPassword
+    )
+  }
+
+}
