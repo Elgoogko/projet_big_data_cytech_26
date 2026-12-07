@@ -5,6 +5,12 @@ import io.github.cdimascio.dotenv.Dotenv // équivalent de la bibliothèque Dote
 /** Classe utilitaire qui contrôle le dotenv
   */
 object DotenvController extends AppLogger {
+  var dotenvMap: Map[String, String] = Map(
+    "accessKey" -> "",
+    "secretKey" -> "",
+    "jdbcUsername" -> "",
+    "jdbcPassword" -> ""
+  )
 
   /** Lecture du fichier .env et redirection vers les valeurs par défaut si les
     * clés ne sont pas trouvées.
@@ -39,12 +45,12 @@ object DotenvController extends AppLogger {
         throw new RuntimeException("Variable POSTGRES_PASSWORD manquante")
       )
 
-    Map(
+    dotenvMap = Map(
       "accessKey" -> accessKey,
       "secretKey" -> secretKey,
       "jdbcUsername" -> jdbcUsername,
       "jdbcPassword" -> jdbcPassword
     )
+    dotenvMap
   }
-
 }

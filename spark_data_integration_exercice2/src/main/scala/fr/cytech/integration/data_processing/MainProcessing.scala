@@ -109,10 +109,9 @@ object MainProcessing extends AppLogger {
 
   /** Mise en place des variables globales et démarrage du job spark
     *
-    * @param dotenv_path
-    *   chemin vers le fichier .env à utiliser
+    * @param spark_session Session spark acutelllement en cours d'utilisation
     */
-  def ready(dotenv_path: String): Unit = {
+  def ready(spark_session: SparkSession): Unit = {
     if (Config.getSetting("local_copy").asBoolean) {
       // Créer un dossier de quarantine si nécessaire
       if (Config.getSetting("quarantine").asBoolean) {
@@ -133,47 +132,25 @@ object MainProcessing extends AppLogger {
       )
     }
 
-    var accessKeySecretKey = DotenvController.readDotEnv(dotenv_path)
-
     log(LogLevel.Info, LogScope.Step)("Démarrage de la session Spark")
 
     try {
-      val spark = SparkSession
-        .builder()
-        .appName("nyc-taxi-integration")
-        .master(Config.getSetting("master").asString)
-        .config(
-          "spark.hadoop.fs.s3a.endpoint",
-          Config.getSetting("endpoint").asString
-        )
-        .config(
-          "spark.hadoop.fs.s3a.access.key",
-          accessKeySecretKey("accessKey")
-        )
-        .config(
-          "spark.hadoop.fs.s3a.secret.key",
-          accessKeySecretKey("secretKey")
-        )
-        .config("spark.hadoop.fs.s3a.path.style.access", "true")
-        .config("spark.sql.debug.maxToStringFields", "200")
-        .getOrCreate()
-
       // s'assure que le bucket existe
-      ensureBucketExists(spark, Config.getSetting("processed_path").asString)
+      ensureBucketExists(spark_session, Config.getSetting("processed_path").asString)
 
       // Réccupère les parquets et les fusionne en un dataframe
       val parquets: List[String] = Config.getSetting("parquets").asStringList
       log(LogLevel.Info, LogScope.Detail)("Parquets : " + parquets)
 
       val valid_parquets = validateParquetFiles(
-        spark,
+        spark_session,
         Config
           .getSetting("nyc_bucket")
           .asString + Config.getSetting("raw_path").asString,
         parquets
       )
 
-      val raw = spark.read
+      val raw = spark_session.read
         .parquet(valid_parquets: _*)
         .withColumn(
           "source_month",
@@ -187,7 +164,7 @@ object MainProcessing extends AppLogger {
       log(LogLevel.Info, LogScope.Detail)(
         s"Dataframe chargé : contient ${raw.count()} lignes"
       )
-      pipeline(spark, raw)
+      pipeline(spark_session, raw)
     } catch {
       case e: Exception =>
         log(LogLevel.Error, LogScope.Lifecycle)(
