@@ -110,14 +110,28 @@ while (-not (docker compose exec postgres pg_isready -U postgres -d nyc_taxi)) {
 ```
 #### 2. Créer les tables du modèle en flocon et leurs contraintes
 
+_Linux_
 ```bash
 docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1 < spark_data_integration_exercice3/creation.sql
 ```
+
+_Windows_
+```bash
+Get-Content spark_data_integration_exercice3\creation.sql | docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1
+```
+
 #### 3. Insérer les données de référence (vendeurs, zones, dates, heures).
 
+_Linux_
 ```bash
 docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1 < spark_data_integration_exercice3/insertion.sql
 ```
+
+_Windows_
+```bash
+Get-Content spark_data_integration_exercice3\insertion.sql | docker compose exec -T postgres psql -U postgres -d nyc_taxi -v ON_ERROR_STOP=1
+```
+
 #### Informations de connexion 
 - **Base** : `nyc_taxi`
 - **Utilisateur** : `postgres`
