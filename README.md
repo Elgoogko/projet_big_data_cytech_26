@@ -42,8 +42,23 @@ Et ajouter le. Env :
 cp .env.example .env
 ```
 
-### Traitements des données
+### Ouvrir RustFS
+RustFS peut être accédé sur `http://localhost:9001` en s'authentifiant avec:  
+**Account** : `rustfsadmin`  
+**Key** : `rustfsadmin`
 
+
+### Téléchargement des données - _Exercice 1_
+Pour télécharger les fichiers parquet des N derniers mois disponibles (par défaut à 3) dans RustFS :
+
+```bash
+cd spark_data_integration
+sbt "run --nb-months <N>"
+```
+
+### Validation et intégration des données dans le DataWarhouse - _Exercice 2_
+
+#### Traitement des données
 Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
 
 - RustFS est en cours d'exécution
@@ -72,22 +87,23 @@ Avec:
      - ```N``` : Seulement le début et la fin du programme seront affichés
      - ```M``` : Affiche les logs d'étapes (normalisation, validation, lecture...)
      - ```F``` : Affiche tous les logs possibles.
+- ```--branch``` (raccourci ```-b```) : choix de la branche à exécuté.
+     - ```1``` : Exécute la validation des données (RustFS Seulement)
+     - ```2``` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
+     - ```3``` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
 
-### Ouvrir RustFS
-RustFS peut être accédé sur `http://localhost:9001` en s'authentifiant avec:  
-**Account** : `rustfsadmin`  
-**Key** : `rustfsadmin`
 
+#### Intégration à la base de données PostgresSQL
+L'intégration des données sert a transformé les fichiers ```.parquet``` créer plus tôt et stocké sur le DataLake RustFS, pour les intégré à la base de données PostgresSQL.
 
-### Téléchargement des données
-Pour télécharger les fichiers parquet des N derniers mois disponibles (par défaut à 3) dans RustFS :
+Avant l'exécution du script, vérifié que:
+- RustFS est en cours d'exécution
+- PostgresSQL est en cours d'exécution
 
-```bash
-cd spark_data_integration
-sbt "run --nb-months <N>"
-```
+Sur Docker Desktop, vous devriez voir les deux conteneurs en cours d'exécution.
+![Docker Desktop Exemple](./reports/images/docker_desktop_exemple.png)
 
-### Data Warehouse PostgreSQL (Modèle en flocon)
+### Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice 3_
 #### 1. Démarrer PostgreSQL
 Pour démarrer uniquement la base de données :
 

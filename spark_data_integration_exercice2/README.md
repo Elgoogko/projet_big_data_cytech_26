@@ -44,15 +44,15 @@ Avec:
 - [x] Créer le script de validation du fichier de configuration et des valeurs de fallbacks
 - [x] Créer la couche de filtrage de validation des données #2, filtrage de cohérence (valeurs abbérantes, dates..) et
   ses tests associés
-- [ ] Ajout d'un "verbose_mode" pour afficher les données altérées et retirées
+- [x] Ajout d'un "verbose_mode" pour afficher les données altérées et retirées
 - [x] Ajout de la "quarantine" pour sauvegarder les données altérées et retirées
 - [x] Script de création d'un bucket RustFS "nyc_processed"
-- [ ] Data exploration pour déterminer le seuil d'acceptabilité des données
+- [x] Data exploration pour déterminer le seuil d'acceptabilité des données
 
 ## Liste branche 2 : intégration dans la bdd SQL
 
-- [ ] vérifié si la bd existe, si elle n'existe pas, la créer via le script de création (appel simple)
-- [ ] Ajout des données des parquets traités dans la bdd SQL
+- [x] vérifié si la bd existe, si elle n'existe pas, la créer via le script de création (appel simple)
+- [x] Ajout des données des parquets traités dans la bdd SQL
 
 # Lecture des données
 
@@ -124,6 +124,8 @@ La fonction "toDF" n'existe pas directement sur le type "Seq", mais elle est dis
 
 # Partie 2 : connexion Postgres
 
+
+## Initialisation de PostgresSQL
 Pour lancer postgreSQL:
 
 ```bash
@@ -136,6 +138,24 @@ Ensuite:
 while (-not (docker compose exec postgres pg_isready -U postgres -d nyc_taxi)) { Start-Sleep -Seconds 2 }
 ```
 
+## Réccupéré et ajouter des BDD manuellement
+>[!WARNING] les commandes suivantes sont sous windows Powershell
+
+Extrait la BDD complète nyc_taxi et la télécharge sous forme comprsé .dump (prêt à être envoyé)
+```bash
+docker compose exec -T postgres pg_dump -U postgres -d nyc_taxi -Fc -Z 6 > nyc_taxi.dump
+```
+
+Restore la base de donnée avec un fichier .dump
+>[!IMPORTANT] Le fichier .dump doit correspondre, dans sa signature des colonnes, exactement a la forme de la BDD actuel
+
+```bash
+Get-Content nyc_taxi.dump -AsByteStream | docker compose exec -T postgres pg_restore -U postgres -d nyc_taxi --clean --if-exists --no-owner -j 4
+```
+
+```bash
+docker compose exec -T postgres pg_restore -U postgres -d nyc_taxi --clean --if-exists --no-owner -j 4 < nyc_taxi.dump
+```
 # Sources
 
 - [écrire des tests scala](https://docs.scala-lang.org/toolkit/testing-suite.html)
