@@ -33,4 +33,4 @@ app:
     quarantine_local_path: "data/quarantine"
 
   jdbc:
-    url: "jdbc:postgresql://localhost:5432/nyc_taxi"
+    postgres_url: "jdbc:postgresql://localhost:5432/nyc_taxi"

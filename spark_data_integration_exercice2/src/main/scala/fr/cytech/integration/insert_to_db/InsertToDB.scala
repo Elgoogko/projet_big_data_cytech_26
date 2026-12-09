@@ -16,15 +16,17 @@ object InsertToDB extends AppLogger {
     *
     * @param spark
     *   session spark acutel
+   * @param credentials identifiants de connexion
     */
-  def ready(spark: SparkSession): Unit = {
+  def ready(spark: SparkSession, credentials: Map[String, String]): Unit = {
     log(LogLevel.Info, LogScope.Lifecycle)(
       "Insertion des données dans la base SQL"
     )
 
+    Dot
     val connectionProperties = new Properties()
-    connectionProperties.put("user", "postgres")
-    connectionProperties.put("password", "postgres")
+    connectionProperties.put("user", credentials("jdbcUsername"))
+    connectionProperties.put("password", credentials("jdbcPassword"))
     connectionProperties.put("driver", "org.postgresql.Driver")
     connectionProperties.put("reWriteBatchedInserts", "true")
 
@@ -137,9 +139,11 @@ object InsertToDB extends AppLogger {
       .option("batchsize", "20000")
       .jdbc(jdbcUrl, "fact_trip", connectionProperties)
 
-    preparedDf.unpersist() // retire le dataframe du cache
+    val nb_lines: Long = factTripDf.count()
     log(LogLevel.Info, LogScope.Lifecycle)(
-      s"Les données on bien été inséré : ${factTripDf.count()} lignes on été inséré dans la base de données."
+      s"Les données on bien été inséré : ${nb_lines} lignes on été inséré dans la base de données."
     )
+
+    preparedDf.unpersist() // retire le dataframe du cache
   }
 }

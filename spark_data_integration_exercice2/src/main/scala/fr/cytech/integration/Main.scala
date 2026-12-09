@@ -113,7 +113,7 @@ object Main extends AppLogger {
             log(LogLevel.Warn, LogScope.Lifecycle)(
               "Assurez vous d'avoir lancer RustFS et PostgresSQL"
             )
-            InsertToDB.ready(spark)
+            InsertToDB.ready(spark, credentials)
             spark.stop()
 
           case "3" =>
@@ -126,7 +126,6 @@ object Main extends AppLogger {
             MainProcessing.ready(spark)
             InsertToDB.ready(spark)
             spark.stop()
-
           case _ =>
             sys.exit(1)
         }

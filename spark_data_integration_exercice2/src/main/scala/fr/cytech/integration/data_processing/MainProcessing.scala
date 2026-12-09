@@ -86,25 +86,52 @@ object MainProcessing extends AppLogger {
 
     // Nettoie le slash final éventuel sur rawPath (ex: "s3a://nyc-bucket/nyc_raw")
     val cleanBasePath = rawPath.stripSuffix("/")
+    val dirPath = new Path(cleanBasePath)
 
-    val (existing, missing) = fileNames.partition { fileName =>
-      val fullPath = new Path(s"$cleanBasePath/$fileName")
-      fs.exists(fullPath) && fs.getFileStatus(fullPath).isFile()
-    }
-
-    if (missing.nonEmpty) {
-      log(LogLevel.Error, LogScope.Lifecycle)(
-        s"Fichiers Parquet introuvables sur RustFS : ${missing.mkString(", ")}"
-      )
+    // vérification supplémentaire que le dossier "raw" existe sur RustFS
+    if (!fs.exists(dirPath) || !fs.getFileStatus(dirPath).isDirectory) {
       throw new java.io.FileNotFoundException(
-        s"Fichiers manquants dans '$cleanBasePath' : ${missing.mkString(", ")}"
+        s"Dossier Raw introuvable sur RustFS : '$cleanBasePath'"
       )
     }
 
-    log(LogLevel.Info, LogScope.Detail)(
-      s"${existing.size} fichier(s) Parquet vérifié(s) avec succès sur RustFS."
-    )
-    existing.map(fileName => s"$cleanBasePath/$fileName")
+    fileNames match { // Cas ou on prend tous les fichiers .parquet du dossier
+      case List("*") =>
+        val allParquets = fs
+          .listStatus(dirPath)
+          .filter(status => status.isFile && status.getPath.getName.endsWith(".parquet")) // ne prend en compte que les fichiers .parquet
+          .map(_.getPath.toString)
+          .toList
+        if (allParquets.isEmpty) {
+          throw new java.io.FileNotFoundException(
+            s"Aucun fichier .parquet trouvé dans '$cleanBasePath'"
+          )
+        }
+
+        log(LogLevel.Info, LogScope.Detail)(
+          s"[*] ${allParquets.size} fichier(s) Parquet détecté(s) sur RustFS."
+        )
+        allParquets
+      case explicitFiles => // Cas d'une liste de parquets explicite
+        val (existing, missing) = fileNames.partition { fileName =>
+          val fullPath = new Path(s"$cleanBasePath/$fileName")
+          fs.exists(fullPath) && fs.getFileStatus(fullPath).isFile()
+        }
+
+        if (missing.nonEmpty) {
+          log(LogLevel.Error, LogScope.Lifecycle)(
+            s"Fichiers Parquet introuvables sur RustFS : ${missing.mkString(", ")}"
+          )
+          throw new java.io.FileNotFoundException(
+            s"Fichiers manquants dans '$cleanBasePath' : ${missing.mkString(", ")}"
+          )
+        }
+
+        log(LogLevel.Info, LogScope.Detail)(
+          s"${existing.size} fichier(s) Parquet vérifié(s) avec succès sur RustFS."
+        )
+        existing.map(fileName => s"$cleanBasePath/$fileName")
+    }
   }
 
   /** Mise en place des variables globales et démarrage du job spark
@@ -149,6 +176,8 @@ object MainProcessing extends AppLogger {
           .asString + Config.getSetting("raw_path").asString,
         parquets
       )
+
+      log(LogLevel.Info, LogScope.Lifecycle)(valid_parquets.toString())
 
       val raw = spark_session.read
         .parquet(valid_parquets: _*)

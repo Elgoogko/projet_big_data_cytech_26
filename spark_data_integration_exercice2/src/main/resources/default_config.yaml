@@ -21,7 +21,7 @@ app:
     nyc_bucket: "s3a://nyc-bucket/"
     raw_path: "nyc_raw"
     processed_path: "nyc_processed"
-    parquets: ["yellow_tripdata_2026-07.parquet"]
+    parquets: [ "*" ]
 
   data_processing:
     quarantine: true # la quarantaine permet de garder en mémoire les données filtrées, s'il y a une erreur dans le traitement des données

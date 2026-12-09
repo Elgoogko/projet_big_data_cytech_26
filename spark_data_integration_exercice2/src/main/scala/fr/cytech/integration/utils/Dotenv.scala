@@ -1,6 +1,7 @@
 package fr.cytech.integration.utils
 
 import io.github.cdimascio.dotenv.Dotenv // équivalent de la bibliothèque Dotenv de python
+import java.nio.file.{Paths}
 
 /** Classe utilitaire qui contrôle le dotenv
   */
@@ -21,10 +22,16 @@ object DotenvController extends AppLogger {
     *   clés d'accès
     */
   def readDotEnv(dotenv_path: String): Map[String, String] = {
+    val path = Paths.get(dotenv_path)
+
+    // Si l'utilisateur passe juste ".env" sans dossier, getParent() renvoie null -> on utilise "."
+    val dir = Option(path.getParent).map(_.toString).getOrElse(".")
+    val file = path.getFileName.toString
+
     val dotenv: Dotenv = Dotenv
       .configure()
-      .directory(".")
-      .filename(".env")
+      .directory(dir)
+      .filename(file)
       .ignoreIfMissing()
       .load()
 

@@ -74,7 +74,7 @@ object Config extends AppLogger {
         "nyc_bucket" -> "s3a://nyc-bucket/",
         "raw_path" -> "nyc_raw",
         "processed_path" -> "nyc_processed",
-        "parquets" -> List("yellow_tripdata_2026-07.parquet")
+        "parquets" -> List("*")
       ),
       "data_processing" -> Map(
         "quarantine" -> true,
@@ -86,7 +86,7 @@ object Config extends AppLogger {
     "quarantine_local_path" -> "data/quarantine"
   ),
       "jdbc" -> Map(
-        "postgres_url" -> "jdbc:postgresql://localhost:5432/nyc_taxi_db"
+        "postgres_url" -> "jdbc:postgresql://localhost:5432/nyc_taxi"
       )
     )
   )

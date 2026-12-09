@@ -80,8 +80,8 @@ object Main {
     def loadEnvironment(): (String, String) = {
         loadEnvFile(".env")
 
-        val accessKey = Option(System.getProperty("AWS_ACCESS_KEY")).getOrElse("")     
-        val secretKey = Option(System.getProperty("AWS_SECRET_KEY")).getOrElse("")
+      val accessKey = Option(System.getProperty("S3_ACCESS_KEY")).getOrElse("")
+      val secretKey = Option(System.getProperty("S3_SECRET_KEY")).getOrElse("")
 
         if (accessKey.isEmpty || secretKey.isEmpty) {
             logger.error("Les variables AWS_ACCESS_KEY ou AWS_SECRET_KEY sont introuvables.")
