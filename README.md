@@ -1,11 +1,12 @@
 # Projet Big Data
 
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Scala](https://camo.githubusercontent.com/4c5defcefcbd7655de2f634c451a4434ad29ba85095e96b268310373546eb33a/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f7363616c612d2532334443333232462e7376673f7374796c653d666f722d7468652d6261646765266c6f676f3d7363616c61266c6f676f436f6c6f723d7768697465)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/get-docker/)
+[![Scala](https://camo.githubusercontent.com/4c5defcefcbd7655de2f634c451a4434ad29ba85095e96b268310373546eb33a/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f7363616c612d2532334443333232462e7376673f7374796c653d666f722d7468652d6261646765266c6f676f3d7363616c61266c6f676f436f6c6f723d7768697465)](https://www.scala-lang.org/download/2.13.18.html)
 
-![Python](https://img.shields.io/badge/python-%3E3.10-3776AB?style=flat-square&logo=python&logoColor=white)
-![uv](https://img.shields.io/badge/uv-package%20manager-DE5FE9?style=flat-square&logo=uv&logoColor=white)
-![sbt](https://img.shields.io/badge/sbt-build%20tool-DC322F?style=flat-square&logo=scala&logoColor=white)
+[![Python](https://img.shields.io/badge/python-%3E3.10-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3110/)
+[![uv](https://img.shields.io/badge/uv-package%20manager-DE5FE9?style=flat-square&logo=uv&logoColor=white)](https://docs.astral.sh/uv/getting-started/installation/)
+[![sbt](https://img.shields.io/badge/sbt-build%20tool-DC322F?style=flat-square&logo=scala&logoColor=white)](https://www.scala-sbt.org/download/)
+
 ## Sommaire
 <img src="https://upload.wikimedia.org/wikipedia/commons/f/f8/CY_Tech.svg" align="right"
      alt="Logo CY Tech" width="170">
@@ -62,7 +63,7 @@ sbt "run --nb-months <N>"
 Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
 
 - RustFS est en cours d'exécution
-- Les fichiers ```.parquet``` sont bien inclus dans RustFS
+- Les fichiers `.parquet` sont bien inclus dans RustFS
 
 Pour lancer le processus complet de traitement des données, il faut exécuter :
 Il faut d'abord s'assurer que le conteneur docker RustFS est lancé avec les parquets validés. Ensuite, il faut lancer la
@@ -75,28 +76,34 @@ sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env>
 
 Avec:
 
-- ```--config``` (raccourci ```-c```) : le nom de la configuration par défaut. En chemin relatif : cherche dans les
-  configurations par défaut dans "ressources". Exemple : ```-c config.yaml``` va chercher le fichier ```config.yaml```
-  sous ```spark_data_integration_exercice2/src/main/resources```, sinon donner le chermin complet depuis la racine du
+- `--config` (raccourci `-c`) : le nom de la configuration par défaut. En chemin relatif : cherche dans les
+  configurations par défaut dans "ressources". Exemple : `-c config.yaml` va chercher le fichier `config.yaml`
+  sous `spark_data_integration_exercice2/src/main/resources`, sinon donner le chemin complet depuis la racine du
   disque.
-- ```--env``` (raccourci ```-e```) : le chemin vers le fichier .env. En chemin relatif : cherche dans le dossier
-  courant. Exemple : ```-e .env``` va chercher le fichier ```.env``` dans le dossier courant, sinon donner le chemin
+- `--env` (raccourci `-e`) : le chemin vers le fichier .env. En chemin relatif : cherche dans le dossier
+  courant. Exemple : `-e .env` va chercher le fichier `.env` dans le dossier courant, sinon donner le chemin
   complet depuis la racine du disque.
-- ```--verbose``` (raccourci ```-v```) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
+- `--verbose` (raccourci `-v`) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
   mode).
-     - ```N``` : Seulement le début et la fin du programme seront affichés
-     - ```M``` : Affiche les logs d'étapes (normalisation, validation, lecture...)
-     - ```F``` : Affiche tous les logs possibles.
-- ```--branch``` (raccourci ```-b```) : choix de la branche à exécuté.
-     - ```1``` : Exécute la validation des données (RustFS Seulement)
-     - ```2``` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
-     - ```3``` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
+    - `N` : Seulement le début et la fin du programme seront affichés
+    - `M` : Affiche les logs d'étapes (normalisation, validation, lecture...)
+    - `F` : Affiche tous les logs possibles.
+- `--branch` (raccourci `-b`) : choix de la branche a exécuté
+    - `1` : Exécute la validation des données (RustFS Seulement)
+    - `2` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
+    - `3` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
 
 
 #### Intégration à la base de données PostgresSQL
-L'intégration des données sert a transformé les fichiers ```.parquet``` créer plus tôt et stocké sur le DataLake RustFS, pour les intégré à la base de données PostgresSQL.
 
-Avant l'exécution du script, vérifié que:
+L'intégration des données sert à transformer les fichiers `.parquet` créés plus tôt et stockés sur le DataLake RustFS,
+pour les intégrer à la base de données PostgresSQL.
+
+Avant l'exécution du script, vérifié que :
+
+- Les scripts de l'exercice 3 on été lancés avant (`creation.sql` et `insertion.sql`,
+  voir [Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice
+  3_](###data-warehouse-postgresql-modèle-en-flocon---exercice-3)))
 - RustFS est en cours d'exécution
 - PostgresSQL est en cours d'exécution
 
