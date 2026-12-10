@@ -124,7 +124,7 @@ object Main extends AppLogger {
               "Assurez vous d'avoir lancer RustFS et PostgresSQL"
             )
             MainProcessing.ready(spark)
-            InsertToDB.ready(spark)
+            InsertToDB.ready(spark, credentials)
             spark.stop()
           case _ =>
             sys.exit(1)

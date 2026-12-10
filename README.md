@@ -31,16 +31,17 @@ Projet Big Data de l'année 2024-2025 de CY Tech réalisé par :
 - RustFS
 
 ## Lancer le projet
-Avant tout, veillez d'abord lancer les conteneurs docker:
+
+Avant tout, veillez d'abord lancer les conteneurs docker :
 
 ```bash
 docker compose up
 ```
 
-Et ajouter le. Env :
+Et ajouter le .env :
 
 ```bash
-cp .env.example .env
+cp .env.example .env & cp .env.example spark_data_integration/.env & cp .env.example spark_data_integration_exercice2/.env
 ```
 
 ### Ouvrir RustFS
@@ -63,12 +64,20 @@ sbt "run --nb-months <N>"
 Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
 
 - RustFS est en cours d'exécution
+- PostgresSQL est en cours d'exécution
+- Le pipeline complet du Data warehouse a été exécuté (les scripts ``creation.sql`` et ``insertion.sql``)
 - Les fichiers `.parquet` sont bien inclus dans RustFS
+- <Optionel> une copie du ``.env`` est disponible dans le dossier ``spark_data_integration_exercice2`` (ou est fournit
+  dans la commande, voir plus bas)
 
-Pour lancer le processus complet de traitement des données, il faut exécuter :
-Il faut d'abord s'assurer que le conteneur docker RustFS est lancé avec les parquets validés. Ensuite, il faut lancer la
-commande suivante :
+##### Quickstart
 
+```bash
+cd spark_data_integration_exercice2
+sbt "run --config <chemin absolu vers le fichier de config .yaml>"
+```
+
+Explication de la commande complète :
 ```bash
 cd spark_data_integration_exercice2
 sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F>"
@@ -76,19 +85,16 @@ sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env>
 
 Avec:
 
-- `--config` (raccourci `-c`) : le nom de la configuration par défaut. En chemin relatif : cherche dans les
-  configurations par défaut dans "ressources". Exemple : `-c config.yaml` va chercher le fichier `config.yaml`
-  sous `spark_data_integration_exercice2/src/main/resources`, sinon donner le chemin complet depuis la racine du
-  disque.
-- `--env` (raccourci `-e`) : le chemin vers le fichier .env. En chemin relatif : cherche dans le dossier
-  courant. Exemple : `-e .env` va chercher le fichier `.env` dans le dossier courant, sinon donner le chemin
-  complet depuis la racine du disque.
-- `--verbose` (raccourci `-v`) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
+- `--config` (raccourci `-c`) : le nom de la configuration. Par défaut, se redirige vers `default_config.yaml` dans le
+  fichier `spark_data_integration_exercice2/src/main/ressources`
+- `--env` <Obligatoire> (raccourci `-e`) : si vous avez copié le ``.env`` dans le dossier
+  ``spark_data_integration_exercice2``. Sinon fournir le chemin absolu depuis la racine du disque.
+- `--verbose` <optionel> (raccourci `-v`) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
   mode).
     - `N` : Seulement le début et la fin du programme seront affichés
     - `M` : Affiche les logs d'étapes (normalisation, validation, lecture...)
     - `F` : Affiche tous les logs possibles.
-- `--branch` (raccourci `-b`) : choix de la branche a exécuté
+- `--branch` <Optionel> (raccourci `-b`) : choix de la branche à exécuter
     - `1` : Exécute la validation des données (RustFS Seulement)
     - `2` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
     - `3` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
@@ -99,9 +105,9 @@ Avec:
 L'intégration des données sert à transformer les fichiers `.parquet` créés plus tôt et stockés sur le DataLake RustFS,
 pour les intégrer à la base de données PostgresSQL.
 
-Avant l'exécution du script, vérifié que :
+Avant l'exécution du script, vérifier que :
 
-- Les scripts de l'exercice 3 on été lancés avant (`creation.sql` et `insertion.sql`,
+- Les scripts de l'exercice 3 ont été lancés avant (`creation.sql` et `insertion.sql`,
   voir [Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice
   3_](###data-warehouse-postgresql-modèle-en-flocon---exercice-3)))
 - RustFS est en cours d'exécution

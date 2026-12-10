@@ -22,8 +22,6 @@ object InsertToDB extends AppLogger {
     log(LogLevel.Info, LogScope.Lifecycle)(
       "Insertion des données dans la base SQL"
     )
-
-    Dot
     val connectionProperties = new Properties()
     connectionProperties.put("user", credentials("jdbcUsername"))
     connectionProperties.put("password", credentials("jdbcPassword"))

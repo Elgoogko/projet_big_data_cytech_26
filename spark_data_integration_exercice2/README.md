@@ -51,7 +51,7 @@ Avec:
 
 ## Liste branche 2 : intégration dans la bdd SQL
 
-- [x] vérifié si la bd existe, si elle n'existe pas, la créer via le script de création (appel simple)
+- [x] vérifier si la bd existe, si elle n'existe pas, la créer via le script de création (appel simple)
 - [x] Ajout des données des parquets traités dans la bdd SQL
 
 # Lecture des données
@@ -139,7 +139,8 @@ while (-not (docker compose exec postgres pg_isready -U postgres -d nyc_taxi)) {
 ```
 
 ## Réccupéré et ajouter des BDD manuellement
->[!WARNING] les commandes suivantes sont sous windows Powershell
+
+> [!WARNING] les commandes suivantes sont sous windows Powershell
 
 Extrait la BDD complète nyc_taxi et la télécharge sous forme comprsé .dump (prêt à être envoyé)
 ```bash
@@ -147,7 +148,8 @@ docker compose exec -T postgres pg_dump -U postgres -d nyc_taxi -Fc -Z 6 > nyc_t
 ```
 
 Restore la base de donnée avec un fichier .dump
->[!IMPORTANT] Le fichier .dump doit correspondre, dans sa signature des colonnes, exactement a la forme de la BDD actuel
+> [!IMPORTANT] Le fichier .dump doit correspondre, dans sa signature des colonnes, exactement a la forme de la BDD
+> actuel
 
 ```bash
 Get-Content nyc_taxi.dump -AsByteStream | docker compose exec -T postgres pg_restore -U postgres -d nyc_taxi --clean --if-exists --no-owner -j 4

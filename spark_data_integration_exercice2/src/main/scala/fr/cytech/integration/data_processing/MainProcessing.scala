@@ -25,7 +25,7 @@ import fr.cytech.integration.data_processing.validation._ // import des classes 
 object MainProcessing extends AppLogger {
 
   /** Fonction qui vérifie l'existence d'un certain bucket. Si il n'existe pas :
-    * il est créer à la volé
+   * il est crée à la volé
     *
     * @param spark
     *   la session spark acutel
@@ -63,7 +63,7 @@ object MainProcessing extends AppLogger {
     }
   }
 
-  /** Focntion utilitaire de validation des parquets. Cela permet d'évité les
+  /** Fonction utilitaire de validation des parquets. Cela permet d'éviter les
     * erreurs de type "File not exists"
     *
     * @param spark
