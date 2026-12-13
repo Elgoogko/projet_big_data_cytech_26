@@ -1,7 +1,9 @@
 """
 Module dont le but est de centraliser le chargement et la préparation des données de courses NYC Taxi.
-Le but est de fournir un DataFrame propre et uniforme à la fois pour le notebook Marimo et le dashboard Streamlit,
-en basculant automatiquement du Data Warehouse PostgreSQL vers les fichiers Parquets locaux si nécessaire.
+Il interroge en priorité le Data Warehouse PostgreSQL (table de faits fact_trip et tables de dimensions
+dim_location et dim_payment_type issues de l'exercice 3) afin de fournir un DataFrame propre et uniforme
+au dashboard Streamlit et au notebook Marimo, avec un basculement automatique sur les fichiers Parquets
+locaux si la base de données n'est pas disponible.
 """
 
 import os
@@ -12,7 +14,6 @@ from sqlalchemy import create_engine, text
 
 load_dotenv()
 
-# Requête SQL sur le modèle en flocon
 DEFAULT_QUERY = """
 SELECT
     f.fare_amount,
@@ -26,298 +27,18 @@ SELECT
     f.payment_type,
     f.pulocationid AS "PULocationID",
     f.dolocationid AS "DOLocationID"
-FROM fact_trips f
-LIMIT 100000;
+FROM fact_trip f;
 """
-
-PAYMENT_LABELS = {
-    0: "Flex Fare",
-    1: "Carte bancaire",
-    2: "Espèces",
-    3: "Gratuit",
-    4: "Litige",
-    5: "Inconnu",
-    6: "Course annulée",
-}
-
-# Référentiel officiel des zones TLC issu de dim_location (insertion.sql)
-ZONE_NAMES = {
-    1: "Newark Airport",
-    2: "Jamaica Bay",
-    3: "Allerton/Pelham Gardens",
-    4: "Alphabet City",
-    5: "Arden Heights",
-    6: "Arrochar/Fort Wadsworth",
-    7: "Astoria",
-    8: "Astoria Park",
-    9: "Auburndale",
-    10: "Baisley Park",
-    11: "Bath Beach",
-    12: "Battery Park",
-    13: "Battery Park City",
-    14: "Bay Ridge",
-    15: "Bay Terrace/Fort Totten",
-    16: "Bayside",
-    17: "Bedford",
-    18: "Bedford Park",
-    19: "Bellerose",
-    20: "Belmont",
-    21: "Bensonhurst East",
-    22: "Bensonhurst West",
-    23: "Bloomfield/Emerson Hill",
-    24: "Bloomingdale",
-    25: "Boerum Hill",
-    26: "Borough Park",
-    27: "Breezy Point/Fort Tilden/Riis Beach",
-    28: "Briarwood/Jamaica Hills",
-    29: "Brighton Beach",
-    30: "Broad Channel",
-    31: "Bronx Park",
-    32: "Bronxdale",
-    33: "Brooklyn Heights",
-    34: "Brooklyn Navy Yard",
-    35: "Brownsville",
-    36: "Bushwick North",
-    37: "Bushwick South",
-    38: "Cambria Heights",
-    39: "Canarsie",
-    40: "Carroll Gardens",
-    41: "Central Harlem",
-    42: "Central Harlem North",
-    43: "Central Park",
-    44: "Charleston/Tottenville",
-    45: "Chinatown",
-    46: "City Island",
-    47: "Claremont/Bathgate",
-    48: "Clinton East",
-    49: "Clinton Hill",
-    50: "Clinton West",
-    51: "Co-Op City",
-    52: "Cobble Hill",
-    53: "College Point",
-    54: "Columbia Street",
-    55: "Coney Island",
-    56: "Corona",
-    57: "Corona",
-    58: "Country Club",
-    59: "Crotona Park",
-    60: "Crotona Park East",
-    61: "Crown Heights North",
-    62: "Crown Heights South",
-    63: "Cypress Hills",
-    64: "Douglaston",
-    65: "Downtown Brooklyn/MetroTech",
-    66: "DUMBO/Vinegar Hill",
-    67: "Dyker Heights",
-    68: "East Chelsea",
-    69: "East Concourse/Concourse Village",
-    70: "East Elmhurst",
-    71: "East Flatbush/Farragut",
-    72: "East Flatbush/Remsen Village",
-    73: "East Flushing",
-    74: "East Harlem North",
-    75: "East Harlem South",
-    76: "East New York",
-    77: "East New York/Pennsylvania Avenue",
-    78: "East Tremont",
-    79: "East Village",
-    80: "East Williamsburg",
-    81: "Eastchester",
-    82: "Elmhurst",
-    83: "Elmhurst/Maspeth",
-    84: "Eltingville/Annadale/Prince's Bay",
-    85: "Erasmus",
-    86: "Far Rockaway",
-    87: "Financial District North",
-    88: "Financial District South",
-    89: "Flatbush/Ditmas Park",
-    90: "Flatiron",
-    91: "Flatlands",
-    92: "Flushing",
-    93: "Flushing Meadows-Corona Park",
-    94: "Fordham South",
-    95: "Forest Hills",
-    96: "Forest Park/Highland Park",
-    97: "Fort Greene",
-    98: "Fresh Meadows",
-    99: "Freshkills Park",
-    100: "Garment District",
-    101: "Glen Oaks",
-    102: "Glendale",
-    103: "Governor's Island/Ellis Island/Liberty Island",
-    104: "Governor's Island/Ellis Island/Liberty Island",
-    105: "Governor's Island/Ellis Island/Liberty Island",
-    106: "Gowanus",
-    107: "Gramercy",
-    108: "Gravesend",
-    109: "Great Kills",
-    110: "Great Kills Park",
-    111: "Green-Wood Cemetery",
-    112: "Greenpoint",
-    113: "Greenwich Village North",
-    114: "Greenwich Village South",
-    115: "Grymes Hill/Clifton",
-    116: "Hamilton Heights",
-    117: "Hammels/Arverne",
-    118: "Heartland Village/Todt Hill",
-    119: "Highbridge",
-    120: "Highbridge Park",
-    121: "Hillcrest/Pomonok",
-    122: "Hollis",
-    123: "Homecrest",
-    124: "Howard Beach",
-    125: "Hudson Sq",
-    126: "Hunts Point",
-    127: "Inwood",
-    128: "Inwood Hill Park",
-    129: "Jackson Heights",
-    130: "Jamaica",
-    131: "Jamaica Estates",
-    132: "JFK Airport",
-    133: "Kensington",
-    134: "Kew Gardens",
-    135: "Kew Gardens Hills",
-    136: "Kingsbridge Heights",
-    137: "Kips Bay",
-    138: "LaGuardia Airport",
-    139: "Laurelton",
-    140: "Lenox Hill East",
-    141: "Lenox Hill West",
-    142: "Lincoln Square East",
-    143: "Lincoln Square West",
-    144: "Little Italy/NoLiTa",
-    145: "Long Island City/Hunters Point",
-    146: "Long Island City/Queens Plaza",
-    147: "Longwood",
-    148: "Lower East Side",
-    149: "Madison",
-    150: "Manhattan Beach",
-    151: "Manhattan Valley",
-    152: "Manhattanville",
-    153: "Marble Hill",
-    154: "Marine Park/Floyd Bennett Field",
-    155: "Marine Park/Mill Basin",
-    156: "Mariners Harbor",
-    157: "Maspeth",
-    158: "Meatpacking/West Village West",
-    159: "Melrose South",
-    160: "Middle Village",
-    161: "Midtown Center",
-    162: "Midtown East",
-    163: "Midtown North",
-    164: "Midtown South",
-    165: "Midwood",
-    166: "Morningside Heights",
-    167: "Morrisania/Melrose",
-    168: "Mott Haven/Port Morris",
-    169: "Mount Hope",
-    170: "Murray Hill",
-    171: "Murray Hill-Queens",
-    172: "New Dorp/Midland Beach",
-    173: "North Corona",
-    174: "Norwood",
-    175: "Oakland Gardens",
-    176: "Oakwood",
-    177: "Ocean Hill",
-    178: "Ocean Parkway South",
-    179: "Old Astoria",
-    180: "Ozone Park",
-    181: "Park Slope",
-    182: "Parkchester",
-    183: "Pelham Bay",
-    184: "Pelham Bay Park",
-    185: "Pelham Parkway",
-    186: "Penn Station/Madison Sq West",
-    187: "Port Richmond",
-    188: "Prospect-Lefferts Gardens",
-    189: "Prospect Heights",
-    190: "Prospect Park",
-    191: "Queens Village",
-    192: "Queensboro Hill",
-    193: "Queensbridge/Ravenswood",
-    194: "Randalls Island",
-    195: "Red Hook",
-    196: "Rego Park",
-    197: "Richmond Hill",
-    198: "Ridgewood",
-    199: "Rikers Island",
-    200: "Riverdale/North Riverdale/Fieldston",
-    201: "Rockaway Park",
-    202: "Roosevelt Island",
-    203: "Rosedale",
-    204: "Rossville/Woodrow",
-    205: "Saint Albans",
-    206: "Saint George/New Brighton",
-    207: "Saint Michaels Cemetery/Woodside",
-    208: "Schuylerville/Edgewater Park",
-    209: "Seaport",
-    210: "Sheepshead Bay",
-    211: "SoHo",
-    212: "Soundview/Bruckner",
-    213: "Soundview/Castle Hill",
-    214: "South Beach/Dongan Hills",
-    215: "South Jamaica",
-    216: "South Ozone Park",
-    217: "South Williamsburg",
-    218: "Springfield Gardens North",
-    219: "Springfield Gardens South",
-    220: "Spuyten Duyvil/Kingsbridge",
-    221: "Stapleton",
-    222: "Starrett City",
-    223: "Steinway",
-    224: "Stuy Town/Peter Cooper Village",
-    225: "Stuyvesant Heights",
-    226: "Sunnyside",
-    227: "Sunset Park East",
-    228: "Sunset Park West",
-    229: "Sutton Place/Turtle Bay North",
-    230: "Times Sq/Theatre District",
-    231: "TriBeCa/Civic Center",
-    232: "Two Bridges/Seward Park",
-    233: "UN/Turtle Bay South",
-    234: "Union Sq",
-    235: "University Heights/Morris Heights",
-    236: "Upper East Side North",
-    237: "Upper East Side South",
-    238: "Upper West Side North",
-    239: "Upper West Side South",
-    240: "Van Cortlandt Park",
-    241: "Van Cortlandt Village",
-    242: "Van Nest/Morris Park",
-    243: "Washington Heights North",
-    244: "Washington Heights South",
-    245: "West Brighton",
-    246: "West Chelsea/Hudson Yards",
-    247: "West Concourse",
-    248: "West Farms/Bronx River",
-    249: "West Village",
-    250: "Westchester Village/Unionport",
-    251: "Westerleigh",
-    252: "Whitestone",
-    253: "Willets Point",
-    254: "Williamsbridge/Olinville",
-    255: "Williamsburg (North Side)",
-    256: "Williamsburg (South Side)",
-    257: "Windsor Terrace",
-    258: "Woodhaven",
-    259: "Woodlawn/Wakefield",
-    260: "Woodside",
-    261: "World Trade Center",
-    262: "Yorkville East",
-    263: "Yorkville West",
-    264: "N/A",
-    265: "Outside of NYC",
-}
 
 
 def get_db_url() -> str:
     """
-    Fonction qui récupère les identifiants de connexion dans le fichier .env afin de construire l'URL SQLAlchemy vers la base PostgreSQL.
-    Si une variable n'est pas définie dans l'environnement, elle utilise les valeurs par défaut du docker-compose du projet.
+    Récupère les identifiants de connexion dans le fichier .env afin de construire l'URL SQLAlchemy vers PostgreSQL.
+    Prend en charge POSTGRES_USERNAME (défini dans .env.example et Dotenv.scala) ainsi que POSTGRES_USER par compatibilité.
 
     :return: Chaîne de connexion PostgreSQL complète au format postgresql+psycopg2
     """
-    user = os.getenv("POSTGRES_USER", "postgres")
+    user = os.getenv("POSTGRES_USERNAME") or os.getenv("POSTGRES_USER", "postgres")
     password = os.getenv("POSTGRES_PASSWORD", "postgres")
     host = os.getenv("POSTGRES_HOST", "localhost")
     port = os.getenv("POSTGRES_PORT", "5432")
@@ -325,20 +46,37 @@ def get_db_url() -> str:
     return f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{db}"
 
 
-def prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+def prepare_dataframe(
+    df: pd.DataFrame,
+    zone_names: dict[int, str] | None = None,
+    payment_labels: dict[int, str] | None = None,
+) -> pd.DataFrame:
     """
-    Sur le dataframe : les dates sont brutes et les modes de paiement ou zones sont stockés sous forme de codes numériques.
-    Cette fonction calcule la durée des trajets, extrait l'heure et le jour de prise en charge, traduit les codes de paiement
-    et les identifiants de zones en libellés lisibles et filtre les valeurs aberrantes afin de rendre l'affichage graphique plus simple par la suite.
+    Prépare et enrichit le DataFrame des courses pour l'analyse et la visualisation :
+    - Convertit les dates de prise en charge et de dépose en datetime et les montants PostgreSQL (Decimal) en flottants.
+    - Calcule la durée des trajets en minutes ainsi que l'heure et le jour de prise en charge.
+    - Associe les identifiants numériques de zones TLC et de modes de paiement aux libellés issus des tables de dimensions.
 
-    :param df: Dataframe d'entrée brut issu de PostgreSQL ou d'un fichier Parquet
-    :return: Un dataframe nettoyé et enrichi prêt pour la visualisation
+    :param df: DataFrame issu de la table fact_trip ou d'un fichier Parquet local
+    :param zone_names: Dictionnaire associant chaque identifiant de zone TLC à son nom officiel (issu de dim_location)
+    :param payment_labels: Dictionnaire associant chaque code de paiement à son libellé (issu de dim_payment_type)
+    :return: DataFrame typé et enrichi prêt pour la visualisation
     """
     df = df.copy()
     df["tpep_pickup_datetime"] = pd.to_datetime(df["tpep_pickup_datetime"])
     df["tpep_dropoff_datetime"] = pd.to_datetime(df["tpep_dropoff_datetime"])
 
-    # Calcul de la durée en minutes et extraction des créneaux horaires
+    for col in [
+        "fare_amount",
+        "total_amount",
+        "tip_amount",
+        "tolls_amount",
+        "trip_distance",
+        "passenger_count",
+    ]:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
     df["duration_min"] = (
         df["tpep_dropoff_datetime"] - df["tpep_pickup_datetime"]
     ).dt.total_seconds() / 60.0
@@ -346,42 +84,41 @@ def prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     df["pickup_day"] = df["tpep_pickup_datetime"].dt.day_name()
 
     if "payment_type" in df.columns:
-        df["payment_label"] = df["payment_type"].map(PAYMENT_LABELS).fillna("Autre")
+        df["payment_label"] = df["payment_type"].map(payment_labels or {})
 
     if "PULocationID" in df.columns:
-        df["pickup_zone"] = (
-            df["PULocationID"]
-            .map(ZONE_NAMES)
-            .fillna("Zone " + df["PULocationID"].astype(str))
-        )
+        df["pickup_zone"] = df["PULocationID"].map(zone_names or {})
 
-    # Filtrage des valeurs aberrantes
-    valid = (
-        (df["trip_distance"] > 0)
-        & (df["trip_distance"] < 100)
-        & (df["fare_amount"] > 0)
-        & (df["fare_amount"] < 500)
-        & (df["duration_min"] > 0)
-        & (df["duration_min"] < 300)
-    )
-    return df[valid].reset_index(drop=True)
+    return df
 
 
 def load_trips_data(query: str = DEFAULT_QUERY) -> tuple[pd.DataFrame, str]:
     """
-    Fonction principale de chargement des données. Elle tente d'abord de récupérer les courses depuis le Data Warehouse PostgreSQL.
-    Si la base est éteinte ou que la table des faits est encore vide, elle bascule automatiquement sur les fichiers Parquets
-    locaux du dossier data afin de garantir que l'application fonctionne dans tous les cas.
+    Charge les données de courses depuis le Data Warehouse PostgreSQL en récupérant également les référentiels
+    des dimensions dim_location et dim_payment_type. Si PostgreSQL est éteint ou que la table fact_trip est vide,
+    bascule automatiquement sur les fichiers Parquets locaux du dossier data/.
 
-    :param query: Requête SQL à exécuter sur la base PostgreSQL (par défaut DEFAULT_QUERY)
-    :return: Tuple contenant le dataframe préparé et le nom de la source de données utilisée
+    :param query: Requête SQL exécutée sur la table de faits PostgreSQL (par défaut DEFAULT_QUERY)
+    :return: Tuple contenant le DataFrame préparé et le libellé de la source de données utilisée
     """
     try:
         engine = create_engine(get_db_url(), connect_args={"connect_timeout": 3})
         with engine.connect() as conn:
             df = pd.read_sql(text(query), conn)
+
+            loc_df = pd.read_sql(text("SELECT * FROM dim_location"), conn)
+            loc_name_col = loc_df.select_dtypes(include=["object", "string"]).columns[0]
+            zone_names = dict(zip(loc_df.iloc[:, 0], loc_df[loc_name_col]))
+
+            pay_df = pd.read_sql(text("SELECT * FROM dim_payment_type"), conn)
+            pay_name_col = pay_df.select_dtypes(include=["object", "string"]).columns[0]
+            payment_labels = dict(zip(pay_df.iloc[:, 0], pay_df[pay_name_col]))
+
         if not df.empty:
-            return prepare_dataframe(df), "PostgreSQL (Data Warehouse)"
+            return (
+                prepare_dataframe(df, zone_names=zone_names, payment_labels=payment_labels),
+                "PostgreSQL (Data Warehouse)",
+            )
     except Exception:
         pass
 
