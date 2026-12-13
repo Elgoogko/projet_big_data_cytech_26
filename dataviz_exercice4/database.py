@@ -89,6 +89,9 @@ def prepare_dataframe(
     if "PULocationID" in df.columns:
         df["pickup_zone"] = df["PULocationID"].map(zone_names or {})
 
+    if "DOLocationID" in df.columns:
+        df["dropoff_zone"] = df["DOLocationID"].map(zone_names or {})
+
     return df
 
 
