@@ -31,6 +31,7 @@ DEFAULT_TARGET_COMPONENT_COLUMNS = (
     "improvement_surcharge",
     "congestion_surcharge",
     "Airport_fee",
+    "airport_fee",
     "cbd_congestion_fee",
 )
 
