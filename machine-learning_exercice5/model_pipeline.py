@@ -4,7 +4,7 @@ le module charge les jeux de données créés par data_pipeline.py, entraîne le
 modèles, évalue leurs performances sur l'ensemble de validation et sauvegarde
 les prédictions de l'ensemble de test
 
-les moyennes des features sont calculées uniquement sur X_train et servent de
+les valeurs par défaut des features sont calculées uniquement sur X_train et servent de
 valeurs de remplacement communes à tous les modèles
 """
 
@@ -27,6 +27,7 @@ MODEL_DIR = Path("data/model")
 MODEL_OUTPUT_DIR = Path("data/model_output")
 MODEL_INPUT_DIR = Path("data/model_input")
 FEATURE_MEANS_FILENAME = "feature_means.joblib"
+MEAN_FEATURES = ("trip_distance", "duration", "mean_speed")
 
 # limites de taille pour entraîner la forêt aléatoire sur un échantillon
 MAX_RANDOM_FOREST_TRAIN_ROWS = 200_000
@@ -38,9 +39,9 @@ DEFAULT_MAX_FEATURES = 0.5
 
 MODEL_FILENAMES = {
     "mean": "mean_baseline.joblib",
+    "taxi_rules": "taxi_fare_rules.joblib",
     "linear": "linear_regression.joblib",
     "random_forest": "random_forest.joblib",
-    "taxi_rules": "taxi_fare_rules.joblib",
 }
 
 
@@ -126,14 +127,43 @@ def _compute_and_save_feature_means(
     X_train: pd.DataFrame,
     model_dir: str | Path = MODEL_DIR,
 ) -> dict[str, Any]:
-    """calculer les moyennes des features du train et les sauvegarder"""
+    """calculer les valeurs par défaut des features sur le train et les sauvegarder"""
     numeric_X = _numeric_frame(X_train)
-    feature_means = numeric_X.mean(axis=0).fillna(0.0).astype(np.float64)
+    feature_columns = list(numeric_X.columns)
+    mean_columns = [name for name in MEAN_FEATURES if name in feature_columns]
+    mode_columns = [name for name in feature_columns if name not in MEAN_FEATURES]
 
-    # une feature entièrement vide ne possède pas de moyenne, sa valeur de secours est 0
+    feature_means = (
+        numeric_X[mean_columns].mean(axis=0).fillna(0.0).astype(np.float64)
+        if mean_columns
+        else pd.Series(dtype=np.float64)
+    )
+
+    mode_values: dict[str, float] = {}
+    for feature_name in mode_columns:
+        non_missing = numeric_X[feature_name].dropna()
+        modes = non_missing.mode()
+        mode_values[feature_name] = (
+            float(modes.iloc[0]) if not modes.empty else 0.0
+        )
+    feature_modes = pd.Series(mode_values, dtype=np.float64)
+
+    defaults = pd.Series(index=feature_columns, dtype=np.float64)
+    default_methods: dict[str, str] = {}
+    for feature_name in feature_columns:
+        if feature_name in MEAN_FEATURES:
+            defaults[feature_name] = float(feature_means[feature_name])
+            default_methods[feature_name] = "Moyenne"
+        else:
+            defaults[feature_name] = float(feature_modes[feature_name])
+            default_methods[feature_name] = "Mode"
+
     payload = {
-        "feature_columns": list(numeric_X.columns),
+        "feature_columns": feature_columns,
         "means": feature_means,
+        "modes": feature_modes,
+        "defaults": defaults,
+        "default_methods": default_methods,
     }
 
     model_dir = Path(model_dir)
@@ -146,13 +176,16 @@ def _impute_with_saved_means(
     X: pd.DataFrame,
     feature_means: dict[str, Any],
 ) -> pd.DataFrame:
-    """aligner les features et remplacer les valeurs manquantes par les moyennes du train"""
+    """aligner les features et remplacer les valeurs manquantes par les valeurs par défaut"""
     columns = feature_means["feature_columns"]
-    means: pd.Series = feature_means["means"]
+    defaults: pd.Series = feature_means.get(
+        "defaults",
+        feature_means.get("means", pd.Series(dtype=np.float64)),
+    )
 
     # les features absentes sont créées et les features inconnues sont ignorées
     numeric_X = _numeric_frame(X).reindex(columns=columns)
-    numeric_X = numeric_X.fillna(means.reindex(columns).fillna(0.0))
+    numeric_X = numeric_X.fillna(defaults.reindex(columns).fillna(0.0))
 
     # forcer un type réel évite une matrice bool transmise au solveur de régression
     return numeric_X.astype(np.float64, copy=False)
@@ -288,8 +321,8 @@ def train_model(
 
     notes
     -----
-    les moyennes sont recalculées à chaque appel à partir de X_train
-    il est préférable d'utiliser train_all_models pour conserver les mêmes moyennes
+    les valeurs par défaut sont recalculées à chaque appel à partir de X_train
+    il est préférable d'utiliser train_all_models pour conserver les mêmes valeurs par défaut
     pour tous les modèles
     """
     target = _as_target_series(y_train)
@@ -322,12 +355,12 @@ def train_all_models(
     max_depth: int | None = DEFAULT_MAX_DEPTH,
     max_features: int | float | str | None = DEFAULT_MAX_FEATURES,
 ) -> dict[str, Path]:
-    """entraîner tous les modèles avec les mêmes moyennes de features"""
+    """entraîner tous les modèles avec les mêmes valeurs par défaut de features"""
     target = _as_target_series(y_train)
     if len(X_train) != len(target):
         raise ValueError("X_train et y_train doivent avoir le même nombre de lignes")
 
-    # les moyennes sont calculées une seule fois pour tous les modèles
+    # les valeurs par défaut sont calculées une seule fois pour tous les modèles
     feature_means = _compute_and_save_feature_means(X_train, model_dir)
     X_filled = _impute_with_saved_means(X_train, feature_means)
 
@@ -500,7 +533,7 @@ def predict_model(
     """charger un modèle, prédire et sauvegarder les résultats
 
     si X_predict n'est pas fourni, les features sont chargées depuis X_test.csv
-    les valeurs manquantes sont remplacées par les moyennes sauvegardées au train
+    les valeurs manquantes sont remplacées par les valeurs par défaut sauvegardées au train
     """
     model_path = _model_path(model_name, model_dir)
     if not model_path.is_file():
@@ -631,11 +664,15 @@ def _print_training_summary(
     scores: dict[str, float],
 ) -> None:
     """afficher le nombre de features, leurs valeurs par défaut et les rmse"""
-    means: pd.Series = feature_means["means"]
+    defaults: pd.Series = feature_means["defaults"]
+    methods: dict[str, str] = feature_means["default_methods"]
     print(f"nombre de features : {len(feature_means['feature_columns'])}")
     print("valeurs par défaut des features :")
     for feature_name in feature_means["feature_columns"]:
-        print(f"  {feature_name} : {means[feature_name]:.6g}")
+        print(
+            f"  {feature_name} : {defaults[feature_name]:.6g} "
+            f"({methods[feature_name].lower()})"
+        )
 
     print("\nrmse sur l'ensemble de validation :")
     for model_name, rmse in scores.items():
@@ -687,9 +724,9 @@ def main() -> None:
     gc.collect()
 
     X_val, y_val = _load_validation_data()
-    feature_means = joblib.load(MODEL_DIR / FEATURE_MEANS_FILENAME)
+    feature_defaults = joblib.load(MODEL_DIR / FEATURE_MEANS_FILENAME)
     scores = evaluate_all_models(X_val, y_val)
-    _print_training_summary(feature_means, scores)
+    _print_training_summary(feature_defaults, scores)
 
     # libérer la validation avant de charger le test
     del X_val, y_val
