@@ -41,7 +41,9 @@ docker compose up
 Et ajouter le .env :
 
 ```bash
-cp .env.example .env & cp .env.example spark_data_integration/.env & cp .env.example spark_data_integration_exercice2/.env
+cp .env.example .env
+cp .env.example spark_data_integration/.env
+cp .env.example spark_data_integration_exercice2/.env
 ```
 
 ### Ouvrir RustFS
@@ -189,4 +191,65 @@ Le tableau de bord est ensuite accessible sur `http://localhost:8501`.
 
 ```bash
 uv run marimo edit notebooks/eda_nyc_taxi.py
+```
+
+### Implémentation d’un modèle de machine learning - _Exercice 5_
+
+Les conditions suivantes sont nécessaires avant d'exécuter l'entrainement du modèle :
+
+- RustFS est en cours d'exécution
+- Les fichiers `.parquet` sont bien inclus dans RustFS avec l'exercice 1
+- Les données dans RustFS ont été traités avec l'exercice 2
+
+#### 1. Prétraitement des données
+
+Ajouts de features supplémentaires ainsi que la suppression des features pas prise en compte. 
+Split et sauvegarde des données dans `data\model_input`. 
+
+Depuis la racine du projet, exécuter: 
+
+_Windows_
+```bash
+uv run machine-learning_exercice5\data_pipeline.py
+```
+_Linux_
+```bash
+uv run machine-learning_exercice5/data_pipeline.py
+```
+
+#### 2. Entraînement des modèles
+
+4 modèles: 
+- prédire toujours la moyenne
+- prédiction basé seulement sur la distance et l'heure, suivant la logique de stadard metered fare
+- régression linéaire
+- forêt aléatoire
+
+Depuis la racine du projet, exécuter: 
+
+_Windows_
+```bash
+uv run machine-learning_exercice5\model_pipeline.py
+```
+_Linux_
+```bash
+uv run machine-learning_exercice5/model_pipeline.py
+```
+
+Il est possible de changer le nombre d'abre, la limite de la profondeur et la limite de la proportion des features. Un exemple avec les valeurs par défaut: 
+```bash
+uv run machine-learning_exercice5\model_pipeline.py --n-estimators 10 --max-depth 5 --max-features 0.5
+```
+
+#### 3. Visualisation avec streamlit
+
+Depuis la racine du projet, exécuter: 
+
+_Windows_
+```bash
+uv run streamlit run machine-learning_exercice5\streamlit_app.py
+```
+_Linux_
+```bash
+uv run streamlit run machine-learning_exercice5/streamlit_app.py
 ```
