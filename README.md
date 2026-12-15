@@ -168,3 +168,25 @@ Get-Content spark_data_integration_exercice3\insertion.sql | docker compose exec
 - **URL JDBC** : `jdbc:postgresql://postgres:5432/nyc_taxi`
 
 
+### Visualisation et exploration des données - _Exercice 4_
+
+Permet d'explorer et de visualiser les courses de taxis jaunes via un tableau de bord interactif **Streamlit** et un notebook **Marimo**.
+
+#### Prérequis
+
+- Le Data Warehouse **PostgreSQL** est démarré et alimenté (table de faits `fact_trip` et tables de dimensions `dim_location` et `dim_payment_type` issues des exercices 2 et 3).
+- Le fichier `.env` est configuré à la racine du projet (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`).
+
+#### 1. Lancer le dashboard interactif (Streamlit)
+
+```bash
+uv run streamlit run dataviz_exercice4/app.py
+```
+
+Le tableau de bord est ensuite accessible sur `http://localhost:8501`.
+
+#### 2. Lancer le notebook d'exploration (Marimo)
+
+```bash
+uv run marimo edit notebooks/eda_nyc_taxi.py
+```
