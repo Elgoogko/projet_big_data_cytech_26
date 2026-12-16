@@ -16,7 +16,7 @@
 * [Lancer le projet](#lancer-le-projet) : Instructions pour lancer le projet
 
 ## Présentation
-Projet Big Data de l'année 2024-2025 de CY Tech réalisé par : 
+Projet Big Data de l'année 2026-2027 de CY Tech réalisé par : 
 - Bari-Joris BOICOS
 - Baptiste LAMBERT
 - Florianne PAN
