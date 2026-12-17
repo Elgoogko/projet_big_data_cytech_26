@@ -10,8 +10,8 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 
-from config import ConfigController, ROOT
-from data_splitting import DEFAULTS_PATH
+from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.data_splitting import DEFAULTS_PATH
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 ml_config = config.get("machine_learning", {})
@@ -71,9 +71,62 @@ def _save_model(model_number: int, artifact: dict) -> None:
     logger.info("Modèle %d sauvegardé : %s", model_number, filename)
 
 
+def fit_linear_regression(
+    X: pd.DataFrame,
+    y: np.ndarray,
+    defaults: pd.Series,
+) -> LinearRegression:
+    """
+    Ajuster une régression linéaire exacte, par lots (mémoire constante).
+
+    Deux passes : moyennes, puis produits croisés centrés (équations normales).
+
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        Features d'entraînement.
+    y : numpy.ndarray
+        Cible d'entraînement.
+    defaults : pandas.Series
+        Valeurs par défaut des features.
+
+    Returns
+    -------
+    sklearn.linear_model.LinearRegression
+        Modèle ajusté, utilisable comme après un fit classique.
+    """
+    batch_size = ml_config["prediction_batch_size"]
+    starts = range(0, len(X), batch_size)
+    n_features = len(defaults)
+
+    # passe 1 : moyennes
+    x_sum = np.zeros(n_features)
+    for start in starts:
+        x_sum += to_matrix(X.iloc[start : start + batch_size], defaults).sum(axis=0)
+    x_mean = x_sum / len(X)
+    y_mean = float(y.mean())
+
+    # passe 2 : produits croisés centrés
+    xtx = np.zeros((n_features, n_features))
+    xty = np.zeros(n_features)
+    for start in starts:
+        batch = to_matrix(X.iloc[start : start + batch_size], defaults) - x_mean
+        xtx += batch.T @ batch
+        xty += batch.T @ (y[start : start + batch_size] - y_mean)
+
+    # moindres carrés (solution de norme minimale si features colinéaires)
+    coefficients = np.linalg.lstsq(xtx, xty, rcond=None)[0]
+
+    model = LinearRegression()
+    model.coef_ = coefficients
+    model.intercept_ = y_mean - float(x_mean @ coefficients)
+    model.n_features_in_ = n_features
+    return model
+
+
 def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
     """
-    Entraîner et sauvegarder tous les modèles.
+    Entraîner et sauvegarder tous les modèles, sans matrice complète en mémoire.
 
     Parameters
     ----------
@@ -84,18 +137,16 @@ def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
     """
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     defaults = joblib.load(DEFAULTS_PATH)
-
-    matrix = to_matrix(X_train, defaults)
     target = y_train.to_numpy(dtype=np.float64)
 
     _save_model(1, {"mean_value": float(target.mean())})
     _save_model(2, {})
 
-    # forêt aléatoire entraînée sur un échantillon
-    rows = np.arange(len(matrix))
+    # forêt aléatoire : seul l'échantillon est converti en matrice
+    rows = np.arange(len(X_train))
     if len(rows) > rf_config["max_train_rows"]:
         rng = np.random.default_rng(ml_config["random_state"])
-        rows = rng.choice(len(matrix), size=rf_config["max_train_rows"], replace=False)
+        rows = np.sort(rng.choice(len(rows), size=rf_config["max_train_rows"], replace=False))
 
     forest = RandomForestRegressor(
         n_estimators=rf_config["n_estimators"],
@@ -105,9 +156,9 @@ def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
         n_jobs=-1,
         random_state=ml_config["random_state"],
     )
-    forest.fit(matrix[rows].astype(np.float32), target[rows])
+    sample = to_matrix(X_train.iloc[rows], defaults).astype(np.float32)
+    forest.fit(sample, target[rows])
+    del sample
     _save_model(4, {"estimator": forest})
 
-    # en dernier : copy_X=False évite une copie mais modifie la matrice
-    linear = LinearRegression(copy_X=False).fit(matrix, target)
-    _save_model(3, {"estimator": linear})
+    _save_model(3, {"estimator": fit_linear_regression(X_train, target, defaults)})

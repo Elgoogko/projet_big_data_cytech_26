@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 import s3fs
 from dotenv import load_dotenv
 
-from config import ConfigController, ROOT
+from machine_learning_exercice5.config import ConfigController, ROOT
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 rustfs_config = config.get("rustfs", {})

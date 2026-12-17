@@ -6,10 +6,10 @@ import gc
 
 import pandas as pd
 
-from config import ConfigController, ROOT
-from logger import setup_logging
-from model_prediction import evaluate_all_models
-from model_training import train_all_models
+from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.logger import setup_logging
+from machine_learning_exercice5.model_prediction import evaluate_all_models
+from machine_learning_exercice5.model_training import train_all_models
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 ml_config = config.get("machine_learning", {})

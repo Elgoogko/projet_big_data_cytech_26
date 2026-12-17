@@ -266,12 +266,20 @@ def calculate_test_results(
     return pd.DataFrame(metric_rows), comparison
 
 
+ACTUAL_LABEL = "Prix réel moyen"
+
+
+def std_column(label: str) -> str:
+    """retourner le nom de la colonne d'écart-type associée à une série"""
+    return f"{label} écart-type"
+
+
 def build_price_buckets(
     comparison: pd.DataFrame,
     number_of_bins: int,
     binning_method: str,
 ) -> pd.DataFrame:
-    """regrouper les prix réels et prédits selon les tranches du prix réel"""
+    """regrouper les prix réels et prédits par tranche (moyenne et écart-type)"""
     data = comparison.copy()
     actual = data["Prix réel moyen"]
 
@@ -295,17 +303,23 @@ def build_price_buckets(
         )
 
     aggregation = {
-        "Prix réel moyen": ("Prix réel moyen", "mean"),
-        "Effectif": ("Prix réel moyen", "size"),
+        ACTUAL_LABEL: (ACTUAL_LABEL, "mean"),
+        std_column(ACTUAL_LABEL): (ACTUAL_LABEL, "std"),
+        "Effectif": (ACTUAL_LABEL, "size"),
     }
     for number in MODEL_FILENAMES:
-        aggregation[MODEL_LABELS[number]] = (f"{number}_prediction", "mean")
+        label = MODEL_LABELS[number]
+        aggregation[label] = (f"{number}_prediction", "mean")
+        aggregation[std_column(label)] = (f"{number}_prediction", "std")
 
     summary = (
         data.groupby("tranche", observed=True)
         .agg(**aggregation)
         .reset_index()
     )
+    # écart-type indéfini pour une tranche à une seule course
+    std_columns = [column for column in summary.columns if column.endswith(" écart-type")]
+    summary[std_columns] = summary[std_columns].fillna(0.0)
     summary["tranche"] = summary["tranche"].map(
         lambda interval: (
             f"{interval.left:.2f} – {interval.right:.2f}"
@@ -316,29 +330,51 @@ def build_price_buckets(
     return summary
 
 
-def display_price_comparison(summary: pd.DataFrame) -> None:
-    """afficher les prix moyens par tranche sous forme de graphique"""
+def display_price_comparison(
+    summary: pd.DataFrame,
+    selected: list[str],
+    show_std: bool = False,
+) -> None:
+    """afficher les prix moyens par tranche, avec l'aire moyenne ± écart-type"""
     figure, axis = plt.subplots(figsize=(13, 6))
     positions = np.arange(len(summary))
 
-    columns = ["Prix réel moyen", *MODEL_LABELS.values()]
-    for column in columns:
-        axis.plot(
+    for label in selected:
+        mean = summary[label].to_numpy()
+        std = summary[std_column(label)].to_numpy()
+        (line,) = axis.plot(
             positions,
-            summary[column],
+            mean,
             marker="o",
-            linewidth=2,
-            label=column,
+            markersize=3.5,
+            linewidth=1.4,
+            alpha=0.85,
+            label=label,
         )
+        if show_std:
+            axis.fill_between(
+                positions,
+                mean - std,
+                mean + std,
+                color=line.get_color(),
+                alpha=0.12,
+                linewidth=0,
+            )
 
     axis.set_xticks(positions)
     axis.set_xticklabels(summary["tranche"], rotation=30, ha="right")
     axis.set_xlabel(f"Tranche du prix réel {TARGET} ({CURRENCY})")
-    axis.set_ylabel(f"Prix moyen ({CURRENCY})")
+    axis.set_ylabel(
+        f"Prix moyen ({CURRENCY}) ± écart-type" if show_std else f"Prix moyen ({CURRENCY})"
+    )
     axis.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
-    axis.set_title("Prix réel moyen et prix prédits moyens par tranche")
+    axis.set_title(
+        "Prix réel moyen et prix prédits moyens par tranche"
+        + (" (± 1 écart-type)" if show_std else "")
+    )
     axis.grid(axis="y", alpha=0.25)
-    axis.legend()
+    if selected:
+        axis.legend()
     figure.tight_layout()
     st.pyplot(figure, width="stretch")
     plt.close(figure)
@@ -757,19 +793,40 @@ def main() -> None:
                     ["Quantiles équilibrés", "Intervalles de même largeur"],
                 )
 
+            st.markdown("**Séries affichées**")
+            series_labels = [ACTUAL_LABEL, *MODEL_LABELS.values()]
+            checkbox_columns = st.columns(len(series_labels))
+            selected = [
+                label
+                for column, label in zip(checkbox_columns, series_labels)
+                if column.checkbox(label, value=True, key=f"show_{label}")
+            ]
+
+            show_std = st.toggle("Afficher l'écart-type (moyenne ± 1 écart-type)", value=False)
+
             summary = build_price_buckets(
                 comparison,
                 number_of_bins,
                 binning_method,
             )
-            display_price_comparison(summary)
+            if not selected:
+                st.info("Coche au moins une série pour afficher le graphique.")
+            display_price_comparison(summary, selected, show_std)
+
+            displayed_columns = ["tranche", "Effectif"] + [
+                column
+                for label in selected
+                for column in ((label, std_column(label)) if show_std else (label,))
+            ]
+            summary = summary[displayed_columns]
             price_columns = [
-                column for column in summary.select_dtypes(include="number").columns
-                if column != "Effectif"
+                column for column in displayed_columns
+                if column not in ("tranche", "Effectif")
             ]
             st.caption(
-                f"Les prix des colonnes sont en {CURRENCY} ; "
-                "`Effectif` est un nombre de courses."
+                f"Les prix et écarts-types des colonnes sont en {CURRENCY} ; "
+                "`Effectif` est un nombre de courses. Si l'écart-type est "
+                "affiché, la zone colorée couvre la moyenne ± 1 écart-type de la tranche."
             )
             st.dataframe(
                 summary.style.format(

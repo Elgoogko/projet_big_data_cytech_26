@@ -2,7 +2,7 @@
 
 import logging
 
-from config import ConfigController, ROOT
+from machine_learning_exercice5.config import ConfigController, ROOT
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 

@@ -1,8 +1,8 @@
 """Point d'entrée du pipeline de données."""
 
-from data_processing import load_data_from_rustfs, preprocess_data
-from data_splitting import save_split, split_data
-from logger import setup_logging
+from machine_learning_exercice5.data_processing import load_data_from_rustfs, preprocess_data
+from machine_learning_exercice5.data_splitting import save_split, split_data
+from machine_learning_exercice5.logger import setup_logging
 
 
 def main() -> None:

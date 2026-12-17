@@ -9,8 +9,8 @@ import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from config import ConfigController, ROOT
-from data_processing import compute_feature_defaults
+from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.data_processing import compute_feature_defaults
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 ml_config = config.get("machine_learning", {})

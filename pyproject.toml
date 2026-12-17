@@ -24,8 +24,8 @@ dependencies = [
 ]
 
 [project.scripts]
-run-data = "machine-learning_exercice5.data_pipeline:main"         # Simplifier les appels
-run-model = "machine-learning_exercice5.model_pipeline:main"
+run-data = "machine_learning_exercice5.data_pipeline:main"         # Simplifier les appels
+run-model = "machine_learning_exercice5.model_pipeline:main"
 
 [build-system]
 requires = ["hatchling"]                              # Redirection de commandes
@@ -35,7 +35,7 @@ build-backend = "hatchling.build"
 packages = ["machine_learning_exercice5"]
 
 [tool.uv]
-package = false
+package = true
 required-environments = [
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",

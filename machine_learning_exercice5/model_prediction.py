@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_squared_error
 
-from config import ConfigController, ROOT
-from data_splitting import DEFAULTS_PATH
-from model_training import MODEL_DIR, MODEL_FILENAMES, to_matrix
+from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.data_splitting import DEFAULTS_PATH
+from machine_learning_exercice5.model_training import MODEL_DIR, MODEL_FILENAMES, to_matrix
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 ml_config = config.get("machine_learning", {})
