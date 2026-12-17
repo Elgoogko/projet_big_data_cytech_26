@@ -1,0 +1,18 @@
+"""Configuration du logging du projet."""
+
+import logging
+
+from config import ConfigController, ROOT
+
+config = ConfigController.get_config(ROOT / "config.yaml")
+
+
+def setup_logging() -> None:
+    """
+    Configurer le logging, à appeler une fois dans chaque point d'entrée.
+    """
+    log_config = config.get("logging", {})
+    logging.basicConfig(
+        level=log_config.get("level", "INFO"),
+        format=log_config.get("format"),
+    )
