@@ -3,10 +3,10 @@ des tarifs nyc taxi"""
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
 import math
 import sys
+from pathlib import Path
+from typing import Any
 
 import joblib
 import matplotlib.pyplot as plt
@@ -18,64 +18,47 @@ from sklearn.metrics import mean_squared_error
 from sklearn.tree import plot_tree
 
 
-def find_project_paths() -> tuple[Path, Path]:
-    """trouver la racine du projet et le dossier contenant le pipeline"""
+def find_pipeline_dir() -> Path:
+    """trouver le dossier contenant le pipeline (config.py, model_pipeline.py)"""
     search_locations = [Path.cwd(), Path(__file__).resolve().parent]
-    visited: set[Path] = set()
-
     for location in search_locations:
         for candidate in (location, *location.parents):
-            candidate = candidate.resolve()
-            if candidate in visited:
-                continue
-            visited.add(candidate)
-
             # le pipeline peut être à la racine ou dans machine-learning_exercice5
-            possible_pipeline_dirs = [
-                candidate,
-                candidate / "machine-learning_exercice5",
-                Path(__file__).resolve().parent,
-            ]
-            for pipeline_dir in possible_pipeline_dirs:
-                if (
-                    (candidate / "data").is_dir()
-                    and (pipeline_dir / "model_pipeline.py").is_file()
-                ):
-                    return candidate, pipeline_dir.resolve()
+            for pipeline_dir in (candidate, candidate / "machine-learning_exercice5"):
+                if (pipeline_dir / "model_pipeline.py").is_file():
+                    return pipeline_dir.resolve()
 
     locations = ", ".join(str(path.resolve()) for path in search_locations)
     raise FileNotFoundError(
-        "Impossible de trouver la racine du projet. "
-        "Il faut un dossier data/ et model_pipeline.py à la racine "
-        "ou dans machine-learning_exercice5/. "
-        f"Emplacements examinés : {locations}"
+        "Impossible de trouver model_pipeline.py à la racine ou dans "
+        f"machine-learning_exercice5/. Emplacements examinés : {locations}"
     )
 
 
-# résoudre les chemins depuis la racine du projet, et non depuis le dossier courant
-PROJECT_DIR, PIPELINE_DIR = find_project_paths()
-for import_dir in (PROJECT_DIR, PIPELINE_DIR):
-    if str(import_dir) not in sys.path:
-        sys.path.insert(0, str(import_dir))
+PIPELINE_DIR = find_pipeline_dir()
+if str(PIPELINE_DIR) not in sys.path:
+    sys.path.insert(0, str(PIPELINE_DIR))
 
-import model_pipeline as pipeline  # noqa: E402
+# les chemins viennent de config.yaml, résolus depuis la racine du projet
+from config import ConfigController, ROOT  # noqa: E402
+from data_splitting import DEFAULTS_PATH, INPUT_DIR  # noqa: E402
+from model_prediction import fare_config, predict_batches  # noqa: E402
+from model_training import MODEL_DIR, MODEL_FILENAMES  # noqa: E402
 
+config = ConfigController.get_config(ROOT / "config.yaml")
+ml_config = config.get("machine_learning", {})
+st_config = config.get("streamlit", {})
+rf_config = ml_config["random_forest"]
 
-MODEL_DIR = PROJECT_DIR / "data" / "model"
-MODEL_INPUT_DIR = PROJECT_DIR / "data" / "model_input"
-FEATURE_MEANS_FILE = MODEL_DIR / pipeline.FEATURE_MEANS_FILENAME
+TARGET = ml_config["target_column"]
+MODEL_LABELS: dict[int, str] = st_config["model_labels"]
+FEATURE_UNITS: dict[str, str] = st_config.get("feature_units", {})
+CURRENCY = st_config.get("currency", "$")
+TAXI_ZONE_LOOKUP_URL = st_config["taxi_zone_lookup_url"]
+MEAN_FEATURES = set(ml_config["mean_features"])
 
-MODEL_LABELS = {
-    "mean": "Baseline",
-    "taxi_rules": "Standard Metered Fare",
-    "linear": "Régression linéaire",
-    "random_forest": "Random Forest",
-}
+TEST_FILES = [INPUT_DIR / "X_test.parquet", INPUT_DIR / "y_test.parquet"]
 
-MEAN_FEATURES = {"trip_distance", "duration", "mean_speed"}
-TAXI_ZONE_LOOKUP_URL = (
-    "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
-)
 PAYMENT_TYPE_LABELS = {
     0: "Flex fare",
     1: "Credit card",
@@ -100,6 +83,7 @@ FEATURE_LABELS = {
     "PULocationID": "Zone de départ",
     "DOLocationID": "Zone d'arrivée",
 }
+CATEGORICAL_FEATURES = {"payment_type", "RatecodeID", "PULocationID", "DOLocationID"}
 
 
 @st.cache_data(show_spinner=False)
@@ -130,6 +114,18 @@ def display_feature_name(feature_name: str) -> str:
     return FEATURE_LABELS.get(feature_name, feature_name)
 
 
+def feature_unit(feature_name: str) -> str:
+    """retourner l'unité d'une feature (chaîne vide si aucune)"""
+    return FEATURE_UNITS.get(feature_name, "")
+
+
+def display_feature_name_with_unit(feature_name: str) -> str:
+    """retourner le nom lisible d'une feature suivi de son unité"""
+    unit = feature_unit(feature_name)
+    name = display_feature_name(feature_name)
+    return f"{name} ({unit})" if unit else name
+
+
 def format_feature_value(
     feature_name: str,
     value: float,
@@ -140,7 +136,7 @@ def format_feature_value(
     if not math.isfinite(numeric_value):
         return str(value)
 
-    if feature_name in {"payment_type", "RatecodeID", "PULocationID", "DOLocationID"}:
+    if feature_name in CATEGORICAL_FEATURES:
         code = int(round(numeric_value))
         if feature_name == "payment_type":
             label = PAYMENT_TYPE_LABELS.get(code, "Code inconnu")
@@ -151,6 +147,19 @@ def format_feature_value(
         return f"{code} — {label}"
 
     return f"{numeric_value:g}"
+
+
+def format_feature_value_with_unit(
+    feature_name: str,
+    value: float,
+    zone_lookup: dict[int, str],
+) -> str:
+    """afficher une valeur suivie de son unité (sauf codes catégoriels)"""
+    text = format_feature_value(feature_name, value, zone_lookup)
+    unit = feature_unit(feature_name)
+    if feature_name in CATEGORICAL_FEATURES or not unit:
+        return text
+    return f"{text} {unit}"
 
 
 def categorical_options(
@@ -174,6 +183,11 @@ def categorical_options(
     return sorted(set(options))
 
 
+def default_method(feature_name: str) -> str:
+    """retourner la méthode utilisée pour la valeur par défaut d'une feature"""
+    return "Moyenne" if feature_name in MEAN_FEATURES else "Mode"
+
+
 # vérifier les fichiers nécessaires avant de lancer les calculs
 
 def get_file_signature(paths: list[Path]) -> tuple[tuple[str, int, int], ...]:
@@ -190,91 +204,66 @@ def get_file_signature(paths: list[Path]) -> tuple[tuple[str, int, int], ...]:
 
 @st.cache_resource(show_spinner=False)
 def load_artifacts(
-    model_dir: str,
     signature: tuple[tuple[str, int, int], ...],
-) -> dict[str, dict[str, Any]]:
-    """charger les modèles entraînés"""
+) -> dict[int, dict[str, Any]]:
+    """charger les modèles entraînés, indexés par numéro"""
     del signature
-    directory = Path(model_dir)
     return {
-        model_name: joblib.load(directory / filename)
-        for model_name, filename in pipeline.MODEL_FILENAMES.items()
+        number: joblib.load(MODEL_DIR / filename)
+        for number, filename in MODEL_FILENAMES.items()
     }
 
 
 @st.cache_resource(show_spinner=False)
-def load_feature_means(
-    means_path: str,
+def load_feature_defaults(
     signature: tuple[tuple[str, int, int], ...],
-) -> dict[str, Any]:
-    """charger les moyennes des features calculées sur le train"""
+) -> pd.Series:
+    """charger les valeurs par défaut des features calculées sur le train"""
     del signature
-    return joblib.load(means_path)
+    return joblib.load(DEFAULTS_PATH)
 
 
 @st.cache_data(show_spinner=False)
-def load_validation_data(
-    input_dir: str,
+def load_test_data(
     signature: tuple[tuple[str, int, int], ...],
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """charger les features et la cible de validation"""
+    """charger les features et la cible de test"""
     del signature
-    directory = Path(input_dir)
-    X_val = pd.read_csv(directory / "X_val.csv", index_col=0)
-    y_val_frame = pd.read_csv(directory / "y_val.csv", index_col=0)
-    if y_val_frame.shape[1] == 0:
-        raise ValueError("le fichier y_val.csv ne contient aucune colonne")
-    y_val = pd.to_numeric(y_val_frame.iloc[:, 0], errors="coerce")
-    valid = y_val.notna() & np.isfinite(y_val.to_numpy(dtype=float))
-    X_valid = X_val.loc[valid].copy()
-    y_valid = y_val.loc[valid].astype(float).rename("total_amount")
-    return X_valid, y_valid
+    X_test = pd.read_parquet(INPUT_DIR / "X_test.parquet")
+    y_test = pd.read_parquet(INPUT_DIR / "y_test.parquet")[TARGET]
+    return X_test, y_test.astype(float)
 
 
-@st.cache_data(
-    show_spinner="Calcul des prédictions et des métriques sur la validation..."
-)
-def calculate_validation_results(
-    model_dir: str,
-    input_dir: str,
+@st.cache_data(show_spinner="Calcul des prédictions et des métriques sur le test...")
+def calculate_test_results(
     signature: tuple[tuple[str, int, int], ...],
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """calculer les métriques et conserver les prédictions de validation"""
+    """calculer les métriques et conserver les prédictions de test"""
     del signature
-    means = joblib.load(Path(model_dir) / pipeline.FEATURE_MEANS_FILENAME)
-    X_val, y_val = load_validation_data(
-        input_dir,
-        get_file_signature(
-            [Path(input_dir) / "X_val.csv", Path(input_dir) / "y_val.csv"]
-        ),
-    )
+    defaults = joblib.load(DEFAULTS_PATH)
+    X_test, y_test = load_test_data(get_file_signature(TEST_FILES))
 
     metric_rows = []
-    comparison = pd.DataFrame({"Prix réel moyen": y_val.to_numpy()})
+    comparison = pd.DataFrame({"Prix réel moyen": y_test.to_numpy()})
 
-    for model_name, filename in pipeline.MODEL_FILENAMES.items():
-        artifact = joblib.load(Path(model_dir) / filename)
-        predictions = pipeline._predict_in_batches(
-            model_name,
-            X_val,
-            artifact,
-            means,
-        ).to_numpy(dtype=float)
+    for number, filename in MODEL_FILENAMES.items():
+        artifact = joblib.load(MODEL_DIR / filename)
+        predictions = predict_batches(number, X_test, artifact, defaults)
+        predictions = predictions.to_numpy(dtype=float)
 
-        model_size_kb = (Path(model_dir) / filename).stat().st_size / 1024
+        model_size_kb = (MODEL_DIR / filename).stat().st_size / 1024
         metric_rows.append(
             {
-                "Modèle": MODEL_LABELS[model_name],
-                "RMSE ($)": float(
-                    np.sqrt(mean_squared_error(y_val, predictions))
+                "Modèle": MODEL_LABELS[number],
+                f"RMSE ({CURRENCY})": float(
+                    np.sqrt(mean_squared_error(y_test, predictions))
                 ),
                 "Poids du modèle (Ko)": model_size_kb,
             }
         )
-        comparison[f"{model_name}_prediction"] = predictions
+        comparison[f"{number}_prediction"] = predictions
 
-    metrics = pd.DataFrame(metric_rows)
-    return metrics, comparison
+    return pd.DataFrame(metric_rows), comparison
 
 
 def build_price_buckets(
@@ -309,11 +298,8 @@ def build_price_buckets(
         "Prix réel moyen": ("Prix réel moyen", "mean"),
         "Effectif": ("Prix réel moyen", "size"),
     }
-    for model_name in pipeline.MODEL_FILENAMES:
-        aggregation[MODEL_LABELS[model_name]] = (
-            f"{model_name}_prediction",
-            "mean",
-        )
+    for number in MODEL_FILENAMES:
+        aggregation[MODEL_LABELS[number]] = (f"{number}_prediction", "mean")
 
     summary = (
         data.groupby("tranche", observed=True)
@@ -347,8 +333,8 @@ def display_price_comparison(summary: pd.DataFrame) -> None:
 
     axis.set_xticks(positions)
     axis.set_xticklabels(summary["tranche"], rotation=30, ha="right")
-    axis.set_xlabel("Tranche du prix réel total_amount ($)")
-    axis.set_ylabel("Prix moyen ($)")
+    axis.set_xlabel(f"Tranche du prix réel {TARGET} ({CURRENCY})")
+    axis.set_ylabel(f"Prix moyen ({CURRENCY})")
     axis.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
     axis.set_title("Prix réel moyen et prix prédits moyens par tranche")
     axis.grid(axis="y", alpha=0.25)
@@ -360,79 +346,88 @@ def display_price_comparison(summary: pd.DataFrame) -> None:
 
 def display_taxi_rule() -> None:
     """expliquer la logique implémentée dans le modèle à règles"""
-    st.subheader("Logique de calcul — Standard Metered Fare")
+    fare = fare_config
+    money = CURRENCY
+    st.subheader(f"Logique de calcul — {MODEL_LABELS[2]}")
     st.markdown(
         "Le modèle estime d'abord les unités du compteur à partir de la "
-        "distance, durée et vitesse moyenne. Il ajoute ensuite les "
-        "composants tarifaires disponibles ou leurs valeurs par défaut."
+        "distance, de la durée et de la vitesse moyenne. Il ajoute ensuite "
+        "les suppléments fixes et ceux déduits de l'heure et du jour."
     )
 
-    st.latex(r"\text{Tarif compteur} = 3.00 + 0.70 \times N")
     st.latex(
-        r"N = "
-        r"\begin{cases}"
-        r"\left\lceil \dfrac{d}{0.2} \right\rceil "
-        r"& \text{si } v \geq 12 \text{ mph} \\"
-        r"\left\lceil t \right\rceil & \text{sinon}"
-        r"\end{cases}"
+        r"\text{Tarif compteur} = "
+        + f"{fare['intercept']:.2f} + {fare['slope']:.2f}"
+        + r" \times N"
+    )
+    st.latex(
+        r"N = \begin{cases}"
+        + r"\left\lceil \dfrac{d}{" + f"{fare['distance_unit_miles']:g}" + r"} \right\rceil "
+        + r"& \text{si } v \geq " + f"{fare['speed_threshold_mph']:g}" + r" \text{ mph} \\"
+        + r"\left\lceil \dfrac{t}{" + f"{fare['time_unit_minutes']:g}" + r"} \right\rceil "
+        + r"& \text{sinon}"
+        + r"\end{cases}"
     )
     st.caption(
-        "d : distance en miles · t : durée en minutes · "
-        "v : vitesse moyenne en miles par heure"
+        "d : distance en miles (mi) · t : durée en minutes (min) · "
+        "v : vitesse moyenne en miles par heure (mph) · "
+        f"tarifs en {money}"
     )
     st.latex(
         r"\text{Prédiction} = \text{Tarif compteur} + \text{improvement} "
-        r"+ \text{MTA} + \text{extra} + \text{congestion} "
-        r"+ \text{CBD} + \text{pourboire} + \text{péages}"
+        r"+ \text{MTA} + \text{extra}"
     )
 
     rule_terms = pd.DataFrame(
         [
             (
                 "Tarif compteur",
-                "3.00 + 0.70 × N",
+                f"{fare['intercept']:.2f} + {fare['slope']:.2f} × N",
+                money,
                 "Calculé à partir de la distance ou de la durée",
             ),
-            ("improvement_surcharge", "1.00 $", "Valeur par défaut utilisée"),
-            ("mta_tax", "0.50 $", "Valeur par défaut utilisée"),
+            (
+                "improvement_surcharge",
+                f"{fare['improvement_surcharge']:.2f}",
+                money,
+                "Valeur fixe",
+            ),
+            ("mta_tax", f"{fare['mta_tax']:.2f}", money, "Valeur fixe"),
             (
                 "extra",
-                "0.00 $, 1.00 $ ou 2.50 $",
-                "Déduit de l'heure et du jour si absent",
+                f"0.00, {fare['night_surcharge']:.2f} ou {fare['rush_surcharge']:.2f}",
+                money,
+                "Déduit de l'heure et du jour",
             ),
-            ("congestion_surcharge", "0.00 $", "Valeur par défaut utilisée"),
-            ("cbd_congestion_fee", "0.00 $", "Valeur par défaut utilisée"),
-            ("tip_amount", "0.00 $", "Valeur par défaut utilisée"),
-            ("tolls_amount", "0.00 $", "Valeur par défaut utilisée"),
         ],
-        columns=["Terme", "Valeur / calcul", "Règle appliquée"],
+        columns=["Terme", "Valeur / calcul", "Unité", "Règle appliquée"],
     )
     st.dataframe(rule_terms, hide_index=True, width="stretch")
 
     st.markdown(
-        "**Calcul de `extra` lorsque la colonne est absente :** "
-        "1.00 $ si l'heure est comprise entre 20 h et 6 h ; "
-        "2.50 $ si le trajet a lieu un jour de semaine entre 16 h et 20 h ; "
-        "0.00 $ sinon."
+        "**Calcul de `extra` :** "
+        f"{fare['night_surcharge']:.2f} {money} si l'heure est comprise entre "
+        f"{fare['night_start_hour']} h et {fare['night_end_hour']} h ; "
+        f"{fare['rush_surcharge']:.2f} {money} si le trajet a lieu un jour de "
+        f"semaine entre {fare['rush_start_hour']} h et {fare['rush_end_hour']} h ; "
+        f"0.00 {money} sinon."
     )
     st.info(
-        "Il s'agit de la logique d'estimation codée dans `model_pipeline.py`, "
+        "Il s'agit de la logique d'estimation codée dans `model_prediction.py`, "
         "pas d'une reconstitution exacte du compteur. La vitesse moyenne ne "
         "permet pas de connaître l'alternance réelle entre déplacement "
-        "et attente. "
-        "La colonne `Airport_fee` est exclue des features et n'est pas "
-        "ajoutée "
-        "par la règle actuelle."
+        "et attente. Les composantes exclues des features (pourboire, péages, "
+        "congestion, CBD, `Airport_fee`) ne sont pas ajoutées."
     )
 
 
 def display_linear_weights(
-    artifacts: dict[str, dict[str, Any]],
+    artifacts: dict[int, dict[str, Any]],
     feature_columns: list[str],
 ) -> None:
     """afficher l'intercept et les coefficients de la régression linéaire"""
     st.subheader("Poids de la régression linéaire")
-    estimator = artifacts["linear"]["estimator"]
+    estimator = artifacts[3]["estimator"]
     coefficients = np.asarray(estimator.coef_).reshape(-1)
 
     if len(coefficients) != len(feature_columns):
@@ -441,49 +436,53 @@ def display_linear_weights(
         )
         return
 
-    st.metric("Intercept", f"{float(estimator.intercept_):,.4f} $")
+    st.metric("Intercept", f"{float(estimator.intercept_):,.4f} {CURRENCY}")
     weights = pd.DataFrame(
         {
             "Feature": [display_feature_name(name) for name in feature_columns],
-            "Coefficient": coefficients,
-            "Valeur absolue": np.abs(coefficients),
+            "Unité de la feature": [feature_unit(name) for name in feature_columns],
+            f"Coefficient ({CURRENCY} par unité)": coefficients,
+            f"Valeur absolue ({CURRENCY} par unité)": np.abs(coefficients),
         }
-    ).sort_values("Valeur absolue", ascending=False)
+    ).sort_values(f"Valeur absolue ({CURRENCY} par unité)", ascending=False)
     st.dataframe(
         weights.style.format(
-            {"Coefficient": "{:+.6f}", "Valeur absolue": "{:.6f}"}
+            {
+                f"Coefficient ({CURRENCY} par unité)": "{:+.6f}",
+                f"Valeur absolue ({CURRENCY} par unité)": "{:.6f}",
+            }
         ),
         hide_index=True,
         width="stretch",
     )
     st.caption(
-        "Chaque coefficient représente la variation prédite de `total_amount` "
-        "pour une unité supplémentaire de la feature, toutes les autres "
-        "étant constantes."
+        f"Chaque coefficient représente la variation prédite de `{TARGET}` "
+        f"(en {CURRENCY}) pour une unité supplémentaire de la feature, "
+        "toutes les autres étant constantes."
     )
 
 
 def display_random_forest(
-    artifacts: dict[str, dict[str, Any]],
+    artifacts: dict[int, dict[str, Any]],
     feature_columns: list[str],
 ) -> None:
     """afficher l'importance des features et un arbre de la forêt"""
     st.subheader("Random Forest")
-    estimator = artifacts["random_forest"]["estimator"]
+    estimator = artifacts[4]["estimator"]
     trees = estimator.estimators_
     st.caption(
-        f"Forêt entraînée avec {len(trees)} arbres et "
-        f"{artifacts['random_forest'].get('training_rows', 'inconnu')} "
-        "lignes."
+        f"Forêt de {len(trees)} arbres, profondeur maximale "
+        f"{rf_config['max_depth']}, entraînée sur au plus "
+        f"{rf_config['max_train_rows']:,} lignes (échantillon du train)."
     )
 
     importances = pd.DataFrame(
         {
-            "Feature": [display_feature_name(name) for name in feature_columns],
+            "Feature": [display_feature_name_with_unit(name) for name in feature_columns],
             "Importance": estimator.feature_importances_,
         }
     ).sort_values("Importance", ascending=False)
-    st.markdown("**Importance des features**")
+    st.markdown("**Importance des features** (part de la réduction de variance, sans unité)")
     st.bar_chart(
         importances.head(15),
         x="Feature",
@@ -517,15 +516,16 @@ def display_random_forest(
         ax=axis,
     )
     axis.set_title(
-        f"Arbre {tree_index} — profondeur affichée : {max_depth}"
+        f"Arbre {tree_index} — profondeur affichée : {max_depth} "
+        f"(valeurs en {CURRENCY})"
     )
     figure.tight_layout()
     st.pyplot(figure, width="stretch")
     plt.close(figure)
     st.caption(
-        "Seul l'arbre sélectionné est dessiné : afficher les 100 arbres "
+        f"Seul l'arbre sélectionné est dessiné : afficher les {len(trees)} arbres "
         "simultanément serait illisible. Augmente la profondeur pour voir "
-        "davantage de niveaux."
+        f"davantage de niveaux. `value` est le prix moyen prédit ({CURRENCY})."
     )
 
 
@@ -555,20 +555,19 @@ def parse_feature_values(
 
 
 def display_interactive_prediction(
-    artifacts: dict[str, dict[str, Any]],
-    feature_defaults: dict[str, Any],
+    artifacts: dict[int, dict[str, Any]],
+    defaults: pd.Series,
     zone_lookup: dict[int, str],
 ) -> None:
     """prédire en remplaçant les champs vides par la moyenne ou le mode du train"""
     st.subheader("Tester une prédiction")
-    feature_columns = feature_defaults["feature_columns"]
-    defaults: pd.Series = feature_defaults["defaults"].reindex(feature_columns)
-    default_methods: dict[str, str] = feature_defaults["default_methods"]
+    feature_columns = list(defaults.index)
 
     st.markdown(
         "Les champs sont volontairement vides. Une feature non renseignée "
         "reprend sa valeur par défaut calculée sur `X_train` : moyenne pour "
-        "`trip_distance`, `duration` et `mean_speed`, mode pour les autres."
+        f"{', '.join(f'`{name}`' for name in ml_config['mean_features'])}, "
+        "mode pour les autres. L'unité attendue est indiquée entre parenthèses."
     )
 
     raw_values: dict[str, str] = {}
@@ -576,17 +575,16 @@ def display_interactive_prediction(
         columns = st.columns(3)
         for index, feature_name in enumerate(feature_columns):
             default_value = float(defaults[feature_name])
+            label = display_feature_name_with_unit(feature_name)
             with columns[index % 3]:
-                if feature_name in {
-                    "payment_type", "RatecodeID", "PULocationID", "DOLocationID"
-                }:
+                if feature_name in CATEGORICAL_FEATURES:
                     options = categorical_options(
                         feature_name,
                         default_value,
                         zone_lookup,
                     )
                     selected_value = st.selectbox(
-                        display_feature_name(feature_name),
+                        label,
                         options=[None, *options],
                         index=0,
                         format_func=lambda value, name=feature_name, default=default_value: (
@@ -602,11 +600,11 @@ def display_interactive_prediction(
                     )
                 else:
                     raw_values[feature_name] = st.text_input(
-                        display_feature_name(feature_name),
+                        label,
                         value="",
                         placeholder=(
                             "vide = "
-                            + format_feature_value(
+                            + format_feature_value_with_unit(
                                 feature_name,
                                 default_value,
                                 zone_lookup,
@@ -624,22 +622,22 @@ def display_interactive_prediction(
             return
 
         predictions = {}
-        for model_name in pipeline.MODEL_FILENAMES:
-            prediction = pipeline._predict_from_artifact(
-                model_name,
+        for number in MODEL_FILENAMES:
+            prediction = predict_batches(
+                number,
                 input_row,
-                artifacts[model_name],
-                feature_defaults,
+                artifacts[number],
+                defaults,
             ).iloc[0]
-            predictions[MODEL_LABELS[model_name]] = float(prediction)
+            predictions[MODEL_LABELS[number]] = float(prediction)
 
-        st.markdown("**Prix prédits**")
+        st.markdown(f"**Prix prédits ({CURRENCY})**")
         result_columns = st.columns(len(predictions))
         for column, (model_label, prediction) in zip(
             result_columns, predictions.items()
         ):
             with column:
-                st.metric(model_label, f"{prediction:,.2f} $")
+                st.metric(model_label, f"{prediction:,.2f} {CURRENCY}")
 
         used_defaults = [
             feature_name
@@ -664,9 +662,10 @@ def display_interactive_prediction(
                         )
                         for name in feature_columns
                     ],
+                    "Unité": [feature_unit(name) for name in feature_columns],
                     "Source": [
                         (
-                            f"{default_methods[name]} de X_train"
+                            f"{default_method(name)} de X_train"
                             if raw_values[name].strip() == ""
                             else "Valeur saisie"
                         )
@@ -686,69 +685,61 @@ def main() -> None:
     )
     st.title("NYC Taxi — comparaison et prédiction des tarifs")
     st.markdown(
-        "Tableau de bord des modèles entraînés pour prédire `total_amount` "
-        "à partir des caractéristiques d'une course."
+        f"Tableau de bord des modèles entraînés pour prédire `{TARGET}` "
+        f"(en {CURRENCY}) à partir des caractéristiques d'une course."
     )
 
     expected_files = [
-        MODEL_DIR / filename
-        for filename in pipeline.MODEL_FILENAMES.values()
-    ] + [FEATURE_MEANS_FILE]
+        MODEL_DIR / filename for filename in MODEL_FILENAMES.values()
+    ] + [DEFAULTS_PATH]
     missing_files = [path for path in expected_files if not path.is_file()]
     if missing_files:
         st.error("Certains fichiers de modèles sont absents :")
-        st.caption(f"Racine du projet détectée : `{PROJECT_DIR}`")
+        st.caption(f"Racine du projet détectée : `{ROOT}`")
         for path in missing_files:
             st.write(f"- `{path}`")
         st.markdown(
-            "Vérifie que les fichiers ont été générés dans le dossier "
-            "`data/model` de cette racine. Depuis la racine du projet, exécute :"
+            "Génère les fichiers depuis le dossier du pipeline, puis relance "
+            "l'application :"
         )
         st.code(
-            "uv run python model_pipeline.py\n"
+            "uv run data_pipeline.py\n"
+            "uv run model_pipeline.py\n"
             "uv run streamlit run streamlit_app.py",
             language="powershell",
         )
         st.stop()
 
-    model_signature = get_file_signature(expected_files)
-    artifacts = load_artifacts(str(MODEL_DIR), model_signature)
-    feature_defaults = load_feature_means(
-        str(FEATURE_MEANS_FILE),
-        get_file_signature([FEATURE_MEANS_FILE]),
-    )
+    artifacts = load_artifacts(get_file_signature(expected_files))
+    defaults = load_feature_defaults(get_file_signature([DEFAULTS_PATH]))
+    feature_columns = list(defaults.index)
     zone_lookup = load_taxi_zone_lookup()
 
-    validation_files = [
-        MODEL_INPUT_DIR / "X_val.csv",
-        MODEL_INPUT_DIR / "y_val.csv",
-    ]
-    validation_available = all(path.is_file() for path in validation_files)
+    test_available = all(path.is_file() for path in TEST_FILES)
 
     st.header("1. Évaluation des modèles")
-    if validation_available:
-        validation_signature = get_file_signature(
-            expected_files + validation_files
-        )
+    if test_available:
         try:
-            metrics, comparison = calculate_validation_results(
-                str(MODEL_DIR),
-                str(MODEL_INPUT_DIR),
-                validation_signature,
+            metrics, comparison = calculate_test_results(
+                get_file_signature(expected_files + TEST_FILES)
             )
             st.caption(
                 f"Évaluation sur {len(comparison):,} courses de "
-                "l'ensemble de validation"
+                "l'ensemble de test"
             )
             st.dataframe(
                 metrics.style.format(
-                    {"RMSE ($)": "{:.2f}", "Poids du modèle (Ko)": "{:.2f}"}
+                    {
+                        f"RMSE ({CURRENCY})": "{:.2f}",
+                        "Poids du modèle (Ko)": "{:.2f}",
+                    }
                 ),
                 hide_index=True,
                 width="stretch",
             )
             st.caption(
-                "Le poids correspond à la taille du fichier modèle `.joblib` sauvegardé."
+                f"Le RMSE est exprimé en {CURRENCY}. Le poids correspond à la "
+                "taille du fichier modèle `.joblib` sauvegardé, en kilo-octets (Ko)."
             )
 
             st.subheader("Prix moyen par tranche de prix réel")
@@ -772,23 +763,34 @@ def main() -> None:
                 binning_method,
             )
             display_price_comparison(summary)
-            price_columns = summary.select_dtypes(include="number").columns
+            price_columns = [
+                column for column in summary.select_dtypes(include="number").columns
+                if column != "Effectif"
+            ]
+            st.caption(
+                f"Les prix des colonnes sont en {CURRENCY} ; "
+                "`Effectif` est un nombre de courses."
+            )
             st.dataframe(
-                summary.style.format({column: "{:.2f}" for column in price_columns}),
+                summary.style.format(
+                    {
+                        **{column: "{:.2f}" for column in price_columns},
+                        "Effectif": "{:,}",
+                    }
+                ),
                 hide_index=True,
                 width="stretch",
             )
         except Exception as error:
             st.warning(
-                "Impossible de calculer les métriques de validation : "
+                "Impossible de calculer les métriques de test : "
                 f"{error}"
             )
     else:
         st.warning(
-            "Les fichiers `X_val.csv` et `y_val.csv` sont nécessaires "
-            "pour les métriques et le graphique. Les sections "
-            "d'explication et de prédiction "
-            "restent disponibles."
+            "Les fichiers `X_test.parquet` et `y_test.parquet` sont "
+            "nécessaires pour les métriques et le graphique. Les sections "
+            "d'explication et de prédiction restent disponibles."
         )
 
     st.divider()
@@ -796,40 +798,32 @@ def main() -> None:
     display_taxi_rule()
 
     st.divider()
-    display_linear_weights(artifacts, feature_defaults["feature_columns"])
+    display_linear_weights(artifacts, feature_columns)
 
     st.divider()
-    display_random_forest(artifacts, feature_defaults["feature_columns"])
+    display_random_forest(artifacts, feature_columns)
 
     st.divider()
     st.header("3. Valeurs par défaut des features")
-    defaults: pd.Series = feature_defaults["defaults"].reindex(
-        feature_defaults["feature_columns"]
-    )
-    methods: dict[str, str] = feature_defaults["default_methods"]
     defaults_table = pd.DataFrame(
         {
-            "Feature": [
-                display_feature_name(name)
-                for name in feature_defaults["feature_columns"]
-            ],
-            "Méthode": [
-                methods[name] for name in feature_defaults["feature_columns"]
-            ],
+            "Feature": [display_feature_name(name) for name in feature_columns],
+            "Méthode": [default_method(name) for name in feature_columns],
             "Valeur par défaut": [
                 format_feature_value(name, float(defaults[name]), zone_lookup)
-                for name in feature_defaults["feature_columns"]
+                for name in feature_columns
             ],
+            "Unité": [feature_unit(name) for name in feature_columns],
         }
     )
     st.caption(
-        "Moyenne pour trip_distance, duration et mean_speed ; mode pour "
+        f"Moyenne pour {', '.join(ml_config['mean_features'])} ; mode pour "
         "toutes les autres features. Les statistiques sont calculées sur X_train."
     )
     st.dataframe(defaults_table, hide_index=True, width="stretch")
 
     st.divider()
-    display_interactive_prediction(artifacts, feature_defaults, zone_lookup)
+    display_interactive_prediction(artifacts, defaults, zone_lookup)
 
 
 if __name__ == "__main__":

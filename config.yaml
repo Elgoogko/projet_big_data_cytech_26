@@ -86,3 +86,31 @@ machine_learning:
 app:
   name: "ML exercice 5"
   version: "1.0"
+
+streamlit:
+  taxi_zone_lookup_url: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
+  currency: "$"
+
+  # numéro du modèle : libellé affiché
+  model_labels:
+    1: "Baseline"
+    2: "Standard Metered Fare"
+    3: "Régression linéaire"
+    4: "Random Forest"
+
+  # unité de chaque feature (vide = sans unité)
+  feature_units:
+    trip_distance: "mi"
+    passenger_count: "personnes"
+    duration: "min"
+    mean_speed: "mi/min"
+    year: ""
+    month: "1-12"
+    day: "1-31"
+    weekday: "0 = lundi"
+    hour: "h (0-23)"
+    minute: "min (0-59)"
+    PULocationID: "id de zone"
+    DOLocationID: "id de zone"
+    RatecodeID: "code"
+    payment_type: "code"

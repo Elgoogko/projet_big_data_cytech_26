@@ -73,9 +73,57 @@ def predict_standard_taxi_fare(X: pd.DataFrame) -> np.ndarray:
     return fare.to_numpy(dtype=np.float64)
 
 
+def predict_batches(
+    model_number: int,
+    X: pd.DataFrame,
+    artifact: dict,
+    defaults: pd.Series,
+) -> pd.Series:
+    """
+    Prédire par lots à partir d'un modèle déjà chargé, sans sauvegarde.
+
+    Parameters
+    ----------
+    model_number : int
+        1 moyenne, 2 règles taxi, 3 linéaire, 4 forêt aléatoire.
+    X : pandas.DataFrame
+        Features.
+    artifact : dict
+        Contenu du fichier du modèle.
+    defaults : pandas.Series
+        Valeurs par défaut des features.
+
+    Returns
+    -------
+    pandas.Series
+        Prédictions.
+    """
+    batch_size = ml_config["prediction_batch_size"]
+    predictions = np.empty(len(X), dtype=np.float64)
+
+    for start in range(0, len(X), batch_size):
+        batch = X.iloc[start : start + batch_size]
+        end = start + len(batch)
+
+        match model_number:
+            case 1:
+                predictions[start:end] = artifact["mean_value"]
+            case 2:
+                frame = pd.DataFrame(to_matrix(batch, defaults), columns=defaults.index)
+                predictions[start:end] = predict_standard_taxi_fare(frame)
+            case 3:
+                matrix = to_matrix(batch, defaults)
+                predictions[start:end] = artifact["estimator"].predict(matrix)
+            case 4:
+                matrix = to_matrix(batch, defaults).astype(np.float32)
+                predictions[start:end] = artifact["estimator"].predict(matrix)
+
+    return pd.Series(predictions, index=X.index, name="prediction")
+
+
 def predict_model(model_number: int, X: pd.DataFrame) -> pd.Series:
     """
-    Prédire par lots avec un modèle et sauvegarder les résultats.
+    Charger un modèle, prédire et sauvegarder les résultats.
 
     Parameters
     ----------
@@ -100,27 +148,8 @@ def predict_model(model_number: int, X: pd.DataFrame) -> pd.Series:
     filename = MODEL_FILENAMES[model_number]
     artifact = joblib.load(MODEL_DIR / filename)
     defaults = joblib.load(DEFAULTS_PATH)
-    batch_size = ml_config["prediction_batch_size"]
-    predictions = np.empty(len(X), dtype=np.float64)
+    result = predict_batches(model_number, X, artifact, defaults)
 
-    for start in range(0, len(X), batch_size):
-        batch = X.iloc[start : start + batch_size]
-        end = start + len(batch)
-
-        match model_number:
-            case 1:
-                predictions[start:end] = artifact["mean_value"]
-            case 2:
-                frame = pd.DataFrame(to_matrix(batch, defaults), columns=defaults.index)
-                predictions[start:end] = predict_standard_taxi_fare(frame)
-            case 3:
-                matrix = to_matrix(batch, defaults)
-                predictions[start:end] = artifact["estimator"].predict(matrix)
-            case 4:
-                matrix = to_matrix(batch, defaults).astype(np.float32)
-                predictions[start:end] = artifact["estimator"].predict(matrix)
-
-    result = pd.Series(predictions, index=X.index, name="prediction")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     result.to_frame().to_parquet(OUTPUT_DIR / f"{Path(filename).stem}_predictions.parquet", index=True)
     return result
