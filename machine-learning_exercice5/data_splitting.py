@@ -5,15 +5,18 @@ from __future__ import annotations
 import logging
 import shutil
 
+import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from config import ConfigController, ROOT
+from data_processing import compute_feature_defaults
 
 config = ConfigController.get_config(ROOT / "config.yaml")
-ml_config = config["machine_learning"]
+ml_config = config.get("machine_learning", {})
 
 INPUT_DIR = ROOT / ml_config["input_dir"]
+DEFAULTS_PATH = INPUT_DIR / ml_config["feature_defaults_filename"]
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +63,7 @@ def save_split(
     y_test: pd.Series,
 ) -> None:
     """
-    Sauvegarder les ensembles en Parquet, en remplaçant les anciens.
+    Sauvegarder les ensembles et les valeurs par défaut des features.
 
     Parameters
     ----------
@@ -82,3 +85,6 @@ def save_split(
     for name, data in datasets.items():
         data.to_parquet(INPUT_DIR / f"{name}.parquet", index=True)
         logger.info("Sauvegardé : %s %s", name, data.shape)
+
+    # calculées sur le train uniquement
+    joblib.dump(compute_feature_defaults(X_train), DEFAULTS_PATH)

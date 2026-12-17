@@ -15,8 +15,8 @@ from dotenv import load_dotenv
 from config import ConfigController, ROOT
 
 config = ConfigController.get_config(ROOT / "config.yaml")
-rustfs_config = config["rustfs"]
-ml_config = config["machine_learning"]
+rustfs_config = config.get("rustfs", {})
+ml_config = config.get("machine_learning", {})
 
 EXCLUDED_COLUMNS = set(ml_config["default_drop_columns"]) | set(
     ml_config["target_component_columns"]
@@ -138,3 +138,28 @@ def preprocess_data(dataframe: pd.DataFrame) -> pd.DataFrame:
 
     logger.info("Features temporelles créées")
     return dataframe
+
+
+def compute_feature_defaults(X_train: pd.DataFrame) -> pd.Series:
+    """
+    Calculer la valeur de remplacement (moyenne ou mode) de chaque feature.
+
+    Parameters
+    ----------
+    X_train : pandas.DataFrame
+        Features d'entraînement.
+
+    Returns
+    -------
+    pandas.Series
+        Valeur par défaut de chaque feature.
+    """
+    defaults = {}
+    for column in X_train.columns:
+        if column in ml_config["mean_features"]:
+            method, value = "moyenne", X_train[column].mean()
+        else:
+            method, value = "mode", X_train[column].mode().get(0, 0.0)
+        defaults[column] = value
+        logger.info("Valeur par défaut %s : %.6g (%s)", column, value, method)
+    return pd.Series(defaults, dtype=np.float64)

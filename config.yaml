@@ -50,11 +50,12 @@ machine_learning:
   mean_features: ["trip_distance", "duration", "mean_speed"]
 
   feature_defaults_filename: "feature_defaults.joblib"
+  # numéro du modèle : nom du fichier
   model_filenames:
-    mean: "mean_baseline.joblib"
-    taxi_rules: "taxi_fare_rules.joblib"
-    linear: "linear_regression.joblib"
-    random_forest: "random_forest.joblib"
+    1: "mean_baseline.joblib"      # moyenne
+    2: "taxi_fare_rules.joblib"    # règles tarifaires
+    3: "linear_regression.joblib"  # régression linéaire
+    4: "random_forest.joblib"      # forêt aléatoire
 
   prediction_batch_size: 100000
 
