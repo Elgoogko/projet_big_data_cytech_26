@@ -11,7 +11,7 @@ import yaml
 
 # Va afficher le nom du fichier comme logger
 LOGGER = logging.getLogger("Configuration")
-ROOT = Path(__file__).resolve().parents[2]  # Racine du projet
+ROOT = Path(__file__).resolve().parents[1]  # Racine du projet
 
 # Toujours None, mais quand la classe est initialisé, on ne peut plus le changer
 CONFIGURATION = None
@@ -92,6 +92,14 @@ class ConfigController:
             else:
                 merged[key] = deepcopy(value)
         return merged
+
+    def __getitem__(self, key: str) -> Any:
+        """Accéder à une section avec config["section"]."""
+        return self.cfg[key]
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """Accéder à une section, avec une valeur par défaut."""
+        return self.cfg.get(key, default)
 
     @staticmethod
     def get_config(*path_to_config: str | Path):

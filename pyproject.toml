@@ -24,8 +24,8 @@ dependencies = [
 ]
 
 [project.scripts]
-run-data = "machine_learning_exercice5.data_pipeline:main"         # Simplifier les appels
-run-model = "machine_learning_exercice5.model_pipeline:main"
+run-data = "machine-learning_exercice5.data_pipeline:main"         # Simplifier les appels
+run-model = "machine-learning_exercice5.model_pipeline:main"
 
 [build-system]
 requires = ["hatchling"]                              # Redirection de commandes
