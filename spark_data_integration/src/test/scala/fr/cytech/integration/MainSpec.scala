@@ -117,8 +117,8 @@ class MainSpec extends AnyFlatSpec with Matchers {
         val envContent =
             """# Commentaire ignoré
             |
-            |TEST_AWS_KEY=my-access-key
-            |TEST_AWS_SECRET="my-secret-key"
+            |TEST_S3_ACCESS_KEY=my-access-key
+            |TEST_S3_SECRET_KEY="my-secret-key"
             |  TEST_SPACED_KEY =  "value=with=equals"
             |""".stripMargin
 
@@ -126,13 +126,13 @@ class MainSpec extends AnyFlatSpec with Matchers {
             withTempFile("test-", ".env", envContent) { path =>
                 Main.loadEnvFile(path)
 
-                System.getProperty("TEST_AWS_KEY") shouldBe "my-access-key"
-                System.getProperty("TEST_AWS_SECRET") shouldBe "my-secret-key"
+                System.getProperty("TEST_S3_ACCESS_KEY") shouldBe "my-access-key"
+                System.getProperty("TEST_S3_SECRET_KEY") shouldBe "my-secret-key"
                 System.getProperty("TEST_SPACED_KEY") shouldBe "value=with=equals"
             }
         } finally {
-            System.clearProperty("TEST_AWS_KEY")
-            System.clearProperty("TEST_AWS_SECRET")
+            System.clearProperty("TEST_S3_ACCESS_KEY")
+            System.clearProperty("TEST_S3_SECRET_KEY")
             System.clearProperty("TEST_SPACED_KEY")
         }
     }
