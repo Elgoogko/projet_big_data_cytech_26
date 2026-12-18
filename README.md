@@ -203,6 +203,12 @@ Les conditions suivantes sont nécessaires avant d'exécuter l'entrainement du m
 
 Voir `config.yaml` pour les paramètres en détail. 
 
+##### Quickstart
+
+```
+uv run run-all
+```
+
 #### 1. Prétraitement des données
 
 Ajouts de features supplémentaires ainsi que la suppression des features pas prise en compte. 
