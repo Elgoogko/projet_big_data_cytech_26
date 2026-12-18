@@ -137,6 +137,16 @@ class MainSpec extends AnyFlatSpec with Matchers {
         }
     }
 
+    it should "ne pas définir de variable pour une ligne de commentaire" in {
+        try {
+            withTempFile("test-", ".env", "# TEST_COMMENTED=1\n") { path =>
+                Main.loadEnvFile(path)
+                System.getProperty("TEST_COMMENTED") shouldBe null
+            }
+        } finally {
+            System.clearProperty("TEST_COMMENTED")
+        }
+    }
 
     // Test loadConfig
 
