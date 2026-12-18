@@ -205,7 +205,7 @@ Voir `config.yaml` pour les paramètres en détail.
 
 ##### Quickstart
 
-```
+```bash
 uv run run-all
 ```
 
@@ -238,11 +238,6 @@ uv run run-model
 
 Depuis la racine du projet, exécuter: 
 
-_Windows_
 ```bash
-uv run streamlit run machine-learning_exercice5\streamlit_app.py
-```
-_Linux_
-```bash
-uv run streamlit run machine-learning_exercice5/streamlit_app.py
+uv run run-streamlit
 ```

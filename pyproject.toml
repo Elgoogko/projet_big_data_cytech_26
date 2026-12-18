@@ -26,6 +26,7 @@ dependencies = [
 [project.scripts]
 run-data = "machine_learning_exercice5.data_pipeline:main"         # Simplifier les appels
 run-model = "machine_learning_exercice5.model_pipeline:main"
+run-streamlit = "machine_learning_exercice5.main:run_streamlit"
 run-all = "machine_learning_exercice5.main:main"
 
 [build-system]
