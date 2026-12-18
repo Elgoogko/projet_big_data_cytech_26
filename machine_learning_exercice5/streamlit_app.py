@@ -1,5 +1,4 @@
-"""interface streamlit pour comparer les modèles de prédiction
-des tarifs nyc taxi"""
+"""Interface Streamlit pour comparer les modèles de prédiction des tarifs NYC taxi."""
 
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ from sklearn.tree import plot_tree
 
 
 def find_pipeline_dir() -> Path:
-    """trouver le dossier contenant le pipeline (config.py, model_pipeline.py)"""
+    """Trouver le dossier contenant le pipeline (config.py, model_pipeline.py)."""
     search_locations = [Path.cwd(), Path(__file__).resolve().parent]
     for location in search_locations:
         for candidate in (location, *location.parents):
@@ -40,7 +39,7 @@ if str(PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(PIPELINE_DIR))
 
 # les chemins viennent de config.yaml, résolus depuis la racine du projet
-from config import ConfigController, ROOT  # noqa: E402
+from config import ROOT, ConfigController  # noqa: E402
 from data_splitting import DEFAULTS_PATH, INPUT_DIR  # noqa: E402
 from model_prediction import fare_config, predict_batches  # noqa: E402
 from model_training import MODEL_DIR, MODEL_FILENAMES  # noqa: E402
@@ -88,7 +87,7 @@ CATEGORICAL_FEATURES = {"payment_type", "RatecodeID", "PULocationID", "DOLocatio
 
 @st.cache_data(show_spinner=False)
 def load_taxi_zone_lookup() -> dict[int, str]:
-    """charger la correspondance officielle entre les ids et les zones TLC"""
+    """Charger la correspondance officielle entre les ids et les zones TLC."""
     fallback = {
         1: "Newark Airport (EWR)",
         132: "JFK Airport (Queens)",
@@ -110,17 +109,17 @@ def load_taxi_zone_lookup() -> dict[int, str]:
 
 
 def display_feature_name(feature_name: str) -> str:
-    """retourner un nom lisible pour une feature"""
+    """Retourner un nom lisible pour une feature."""
     return FEATURE_LABELS.get(feature_name, feature_name)
 
 
 def feature_unit(feature_name: str) -> str:
-    """retourner l'unité d'une feature (chaîne vide si aucune)"""
+    """Retourner l'unité d'une feature (chaîne vide si aucune)."""
     return FEATURE_UNITS.get(feature_name, "")
 
 
 def display_feature_name_with_unit(feature_name: str) -> str:
-    """retourner le nom lisible d'une feature suivi de son unité"""
+    """Retourner le nom lisible d'une feature suivi de son unité."""
     unit = feature_unit(feature_name)
     name = display_feature_name(feature_name)
     return f"{name} ({unit})" if unit else name
@@ -131,7 +130,7 @@ def format_feature_value(
     value: float,
     zone_lookup: dict[int, str],
 ) -> str:
-    """afficher les codes catégoriels avec leur libellé"""
+    """Afficher les codes catégoriels avec leur libellé."""
     numeric_value = float(value)
     if not math.isfinite(numeric_value):
         return str(value)
@@ -154,7 +153,7 @@ def format_feature_value_with_unit(
     value: float,
     zone_lookup: dict[int, str],
 ) -> str:
-    """afficher une valeur suivie de son unité (sauf codes catégoriels)"""
+    """Afficher une valeur suivie de son unité (sauf codes catégoriels)."""
     text = format_feature_value(feature_name, value, zone_lookup)
     unit = feature_unit(feature_name)
     if feature_name in CATEGORICAL_FEATURES or not unit:
@@ -167,7 +166,7 @@ def categorical_options(
     default_value: float,
     zone_lookup: dict[int, str],
 ) -> list[int]:
-    """construire les choix possibles pour les features catégorielles"""
+    """Construire les choix possibles pour les features catégorielles."""
     if feature_name == "payment_type":
         options = list(PAYMENT_TYPE_LABELS)
     elif feature_name == "RatecodeID":
@@ -184,14 +183,14 @@ def categorical_options(
 
 
 def default_method(feature_name: str) -> str:
-    """retourner la méthode utilisée pour la valeur par défaut d'une feature"""
+    """Retourner la méthode utilisée pour la valeur par défaut d'une feature."""
     return "Moyenne" if feature_name in MEAN_FEATURES else "Mode"
 
 
 # vérifier les fichiers nécessaires avant de lancer les calculs
 
 def get_file_signature(paths: list[Path]) -> tuple[tuple[str, int, int], ...]:
-    """retourner une signature pour invalider le cache"""
+    """Retourner une signature pour invalider le cache."""
     signature = []
     for path in paths:
         if path.exists():
@@ -206,7 +205,7 @@ def get_file_signature(paths: list[Path]) -> tuple[tuple[str, int, int], ...]:
 def load_artifacts(
     signature: tuple[tuple[str, int, int], ...],
 ) -> dict[int, dict[str, Any]]:
-    """charger les modèles entraînés, indexés par numéro"""
+    """Charger les modèles entraînés, indexés par numéro."""
     del signature
     return {
         number: joblib.load(MODEL_DIR / filename)
@@ -218,7 +217,7 @@ def load_artifacts(
 def load_feature_defaults(
     signature: tuple[tuple[str, int, int], ...],
 ) -> pd.Series:
-    """charger les valeurs par défaut des features calculées sur le train"""
+    """Charger les valeurs par défaut des features calculées sur le train."""
     del signature
     return joblib.load(DEFAULTS_PATH)
 
@@ -227,28 +226,28 @@ def load_feature_defaults(
 def load_test_data(
     signature: tuple[tuple[str, int, int], ...],
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """charger les features et la cible de test"""
+    """Charger les features et la cible de test."""
     del signature
-    X_test = pd.read_parquet(INPUT_DIR / "X_test.parquet")
+    x_test = pd.read_parquet(INPUT_DIR / "X_test.parquet")
     y_test = pd.read_parquet(INPUT_DIR / "y_test.parquet")[TARGET]
-    return X_test, y_test.astype(float)
+    return x_test, y_test.astype(float)
 
 
 @st.cache_data(show_spinner="Calcul des prédictions et des métriques sur le test...")
 def calculate_test_results(
     signature: tuple[tuple[str, int, int], ...],
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """calculer les métriques et conserver les prédictions de test"""
+    """Produire les métriques et les prédictions de test."""
     del signature
     defaults = joblib.load(DEFAULTS_PATH)
-    X_test, y_test = load_test_data(get_file_signature(TEST_FILES))
+    x_test, y_test = load_test_data(get_file_signature(TEST_FILES))
 
     metric_rows = []
     comparison = pd.DataFrame({"Prix réel moyen": y_test.to_numpy()})
 
     for number, filename in MODEL_FILENAMES.items():
         artifact = joblib.load(MODEL_DIR / filename)
-        predictions = predict_batches(number, X_test, artifact, defaults)
+        predictions = predict_batches(number, x_test, artifact, defaults)
         predictions = predictions.to_numpy(dtype=float)
 
         model_size_kb = (MODEL_DIR / filename).stat().st_size / 1024
@@ -270,7 +269,7 @@ ACTUAL_LABEL = "Prix réel moyen"
 
 
 def std_column(label: str) -> str:
-    """retourner le nom de la colonne d'écart-type associée à une série"""
+    """Retourner le nom de la colonne d'écart-type associée à une série."""
     return f"{label} écart-type"
 
 
@@ -279,7 +278,7 @@ def build_price_buckets(
     number_of_bins: int,
     binning_method: str,
 ) -> pd.DataFrame:
-    """regrouper les prix réels et prédits par tranche (moyenne et écart-type)"""
+    """Regrouper les prix réels et prédits par tranche (moyenne et écart-type)."""
     data = comparison.copy()
     actual = data["Prix réel moyen"]
 
@@ -335,7 +334,7 @@ def display_price_comparison(
     selected: list[str],
     show_std: bool = False,
 ) -> None:
-    """afficher les prix moyens par tranche, avec l'aire moyenne ± écart-type"""
+    """Afficher les prix moyens par tranche, avec l'aire moyenne ± écart-type."""
     figure, axis = plt.subplots(figsize=(13, 6))
     positions = np.arange(len(summary))
 
@@ -381,7 +380,7 @@ def display_price_comparison(
 
 
 def display_taxi_rule() -> None:
-    """expliquer la logique implémentée dans le modèle à règles"""
+    """Expliquer la logique implémentée dans le modèle à règles."""
     fare = fare_config
     money = CURRENCY
     st.subheader(f"Logique de calcul — {MODEL_LABELS[2]}")
@@ -461,7 +460,7 @@ def display_linear_weights(
     artifacts: dict[int, dict[str, Any]],
     feature_columns: list[str],
 ) -> None:
-    """afficher l'intercept et les coefficients de la régression linéaire"""
+    """Afficher l'intercept et les coefficients de la régression linéaire."""
     st.subheader("Poids de la régression linéaire")
     estimator = artifacts[3]["estimator"]
     coefficients = np.asarray(estimator.coef_).reshape(-1)
@@ -502,7 +501,7 @@ def display_random_forest(
     artifacts: dict[int, dict[str, Any]],
     feature_columns: list[str],
 ) -> None:
-    """afficher l'importance des features et un arbre de la forêt"""
+    """Afficher l'importance des features et un arbre de la forêt."""
     st.subheader("Random Forest")
     estimator = artifacts[4]["estimator"]
     trees = estimator.estimators_
@@ -569,7 +568,7 @@ def parse_feature_values(
     raw_values: dict[str, str],
     defaults: pd.Series,
 ) -> pd.DataFrame:
-    """remplacer les champs vides par les valeurs par défaut du train"""
+    """Remplacer les champs vides par les valeurs par défaut du train."""
     values: dict[str, float] = {}
     for feature_name, raw_value in raw_values.items():
         if raw_value.strip() == "":
@@ -595,7 +594,7 @@ def display_interactive_prediction(
     defaults: pd.Series,
     zone_lookup: dict[int, str],
 ) -> None:
-    """prédire en remplaçant les champs vides par la moyenne ou le mode du train"""
+    """prédire en remplaçant les champs vides par la moyenne ou le mode du train."""
     st.subheader("Tester une prédiction")
     feature_columns = list(defaults.index)
 
@@ -670,7 +669,7 @@ def display_interactive_prediction(
         st.markdown(f"**Prix prédits ({CURRENCY})**")
         result_columns = st.columns(len(predictions))
         for column, (model_label, prediction) in zip(
-            result_columns, predictions.items()
+            result_columns, predictions.items(), strict=True
         ):
             with column:
                 st.metric(model_label, f"{prediction:,.2f} {CURRENCY}")
@@ -713,7 +712,7 @@ def display_interactive_prediction(
 
 
 def main() -> None:
-    """afficher le tableau de bord des modèles de prédiction"""
+    """Afficher le tableau de bord des modèles de prédiction."""
     st.set_page_config(
         page_title="NYC Taxi — comparaison des modèles",
         page_icon="🚕",
@@ -798,7 +797,7 @@ def main() -> None:
             checkbox_columns = st.columns(len(series_labels))
             selected = [
                 label
-                for column, label in zip(checkbox_columns, series_labels)
+                for column, label in zip(checkbox_columns, series_labels, strict=True)
                 if column.checkbox(label, value=True, key=f"show_{label}")
             ]
 

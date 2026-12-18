@@ -6,9 +6,7 @@ from machine_learning_exercice5.logger import setup_logging
 
 
 def main() -> None:
-    """
-    Charger, transformer, découper et sauvegarder les données.
-    """
+    """Charger, transformer, découper et sauvegarder les données."""
     setup_logging()
     # aucune référence au DataFrame complet n'est gardée pendant la sauvegarde
     save_split(*split_data(preprocess_data(load_data_from_rustfs())))

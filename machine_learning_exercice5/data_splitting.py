@@ -9,7 +9,7 @@ import joblib
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.config import ROOT, ConfigController
 from machine_learning_exercice5.data_processing import compute_feature_defaults
 
 config = ConfigController.get_config(ROOT / "config.yaml")
@@ -57,8 +57,8 @@ def split_data(
 
 
 def save_split(
-    X_train: pd.DataFrame,
-    X_test: pd.DataFrame,
+    x_train: pd.DataFrame,
+    x_test: pd.DataFrame,
     y_train: pd.Series,
     y_test: pd.Series,
 ) -> None:
@@ -67,7 +67,7 @@ def save_split(
 
     Parameters
     ----------
-    X_train, X_test : pandas.DataFrame
+    x_train, x_test : pandas.DataFrame
         Features.
     y_train, y_test : pandas.Series
         Cibles.
@@ -77,8 +77,8 @@ def save_split(
     INPUT_DIR.mkdir(parents=True)
 
     datasets = {
-        "X_train": X_train,
-        "X_test": X_test,
+        "X_train": x_train,
+        "X_test": x_test,
         "y_train": y_train.to_frame(),
         "y_test": y_test.to_frame(),
     }
@@ -87,4 +87,4 @@ def save_split(
         logger.info("Sauvegardé : %s %s", name, data.shape)
 
     # calculées sur le train uniquement
-    joblib.dump(compute_feature_defaults(X_train), DEFAULTS_PATH)
+    joblib.dump(compute_feature_defaults(x_train), DEFAULTS_PATH)

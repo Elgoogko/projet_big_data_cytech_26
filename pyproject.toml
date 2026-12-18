@@ -66,4 +66,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.pydocstyle]
-convention = "NumpyDoc"      # Vérifie le format Args: / Returns: / Raises:
+convention = "numpy"      # Vérifie le format Args: / Returns: / Raises:

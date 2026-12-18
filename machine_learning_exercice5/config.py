@@ -25,7 +25,8 @@ class ConfigController:
     Elle gère le chargement des fichiers .yaml et sert de point d'entrée
     de références pour tous les paramètres de l'application.
 
-    Raises:
+    Raises
+    ------
             ValueError: La fonction attend au moins un fichier valide
             FileNotFoundError: Le / les fichiers donnés en
                                entrées n'ont pas été trouvés (depuis la racine du projet)
@@ -37,7 +38,8 @@ class ConfigController:
         r"""Chargement de la configuration YAML.
 
         Args:
-            *path_to_config (str | Path, optional): Lien vers le / les fichiers (sous forme de liste) de configuration. Defaults to "config/default.yaml".
+            *path_to_config (str | Path, optional):
+            Lien vers le / les fichiers (sous forme de liste) de configuration. Defaults to "config/default.yaml".
 
         """
         LOGGER.info(msg="Chargement de la configuration")
@@ -55,13 +57,15 @@ class ConfigController:
             paths (str | Path, optional): Lien vers le / les fichiers
             (sous forme de liste) de configuration. Defaults to "config/default.yaml".
 
-        Raises:
+        Raises
+        ------
             ValueError: La fonction attend au moins un fichier valide
             FileNotFoundError: Le / les fichiers donnés en
                                entrées n'ont pas été trouvés (depuis la racine du projet)
             ValueError: Le / un des fichiers fournis n'est pas un YAML
 
-        Returns:
+        Returns
+        -------
             Config: dictionnaire de configuration
         """
         if self.cfg is not None:
@@ -109,7 +113,8 @@ class ConfigController:
             path_to_config (str | Path, optional): Lien vers le / les fichiers
             (sous forme de liste) de configuration. Defaults to "config/default.yaml".
 
-        Returns:
+        Returns
+        -------
             dict: configuration YAML complète
         """
         global CONFIGURATION

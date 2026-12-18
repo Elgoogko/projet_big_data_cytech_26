@@ -10,7 +10,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 
-from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.config import ROOT, ConfigController
 from machine_learning_exercice5.data_splitting import DEFAULTS_PATH
 
 config = ConfigController.get_config(ROOT / "config.yaml")
@@ -23,13 +23,13 @@ MODEL_FILENAMES = ml_config["model_filenames"]
 logger = logging.getLogger(__name__)
 
 
-def to_matrix(X: pd.DataFrame, defaults: pd.Series) -> np.ndarray:
+def to_matrix(x: pd.DataFrame, defaults: pd.Series) -> np.ndarray:
     """
     Convertir les features en une matrice complète, en une seule allocation.
 
     Parameters
     ----------
-    X : pandas.DataFrame
+    x : pandas.DataFrame
         Features.
     defaults : pandas.Series
         Valeurs de remplacement, dans l'ordre des features du modèle.
@@ -44,13 +44,13 @@ def to_matrix(X: pd.DataFrame, defaults: pd.Series) -> np.ndarray:
     KeyError
         Si une feature est absente.
     """
-    missing = defaults.index.difference(X.columns)
+    missing = defaults.index.difference(x.columns)
     if not missing.empty:
         raise KeyError(f"Features manquantes : {list(missing)}")
 
-    matrix = np.empty((len(X), len(defaults)), dtype=np.float64)
+    matrix = np.empty((len(x), len(defaults)), dtype=np.float64)
     for position, (column, default) in enumerate(defaults.items()):
-        values = X[column].to_numpy(dtype=np.float64, na_value=np.nan)
+        values = x[column].to_numpy(dtype=np.float64, na_value=np.nan)
         matrix[:, position] = np.where(np.isfinite(values), values, default)
     return matrix
 
@@ -72,7 +72,7 @@ def _save_model(model_number: int, artifact: dict) -> None:
 
 
 def fit_linear_regression(
-    X: pd.DataFrame,
+    x: pd.DataFrame,
     y: np.ndarray,
     defaults: pd.Series,
 ) -> LinearRegression:
@@ -83,7 +83,7 @@ def fit_linear_regression(
 
     Parameters
     ----------
-    X : pandas.DataFrame
+    x : pandas.DataFrame
         Features d'entraînement.
     y : numpy.ndarray
         Cible d'entraînement.
@@ -96,21 +96,21 @@ def fit_linear_regression(
         Modèle ajusté, utilisable comme après un fit classique.
     """
     batch_size = ml_config["prediction_batch_size"]
-    starts = range(0, len(X), batch_size)
+    starts = range(0, len(x), batch_size)
     n_features = len(defaults)
 
     # passe 1 : moyennes
     x_sum = np.zeros(n_features)
     for start in starts:
-        x_sum += to_matrix(X.iloc[start : start + batch_size], defaults).sum(axis=0)
-    x_mean = x_sum / len(X)
+        x_sum += to_matrix(x.iloc[start : start + batch_size], defaults).sum(axis=0)
+    x_mean = x_sum / len(x)
     y_mean = float(y.mean())
 
     # passe 2 : produits croisés centrés
     xtx = np.zeros((n_features, n_features))
     xty = np.zeros(n_features)
     for start in starts:
-        batch = to_matrix(X.iloc[start : start + batch_size], defaults) - x_mean
+        batch = to_matrix(x.iloc[start : start + batch_size], defaults) - x_mean
         xtx += batch.T @ batch
         xty += batch.T @ (y[start : start + batch_size] - y_mean)
 
@@ -124,13 +124,13 @@ def fit_linear_regression(
     return model
 
 
-def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
+def train_all_models(x_train: pd.DataFrame, y_train: pd.Series) -> None:
     """
     Entraîner et sauvegarder tous les modèles, sans matrice complète en mémoire.
 
     Parameters
     ----------
-    X_train : pandas.DataFrame
+    x_train : pandas.DataFrame
         Features d'entraînement.
     y_train : pandas.Series
         Cible d'entraînement.
@@ -143,7 +143,7 @@ def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
     _save_model(2, {})
 
     # forêt aléatoire : seul l'échantillon est converti en matrice
-    rows = np.arange(len(X_train))
+    rows = np.arange(len(x_train))
     if len(rows) > rf_config["max_train_rows"]:
         rng = np.random.default_rng(ml_config["random_state"])
         rows = np.sort(rng.choice(len(rows), size=rf_config["max_train_rows"], replace=False))
@@ -156,9 +156,9 @@ def train_all_models(X_train: pd.DataFrame, y_train: pd.Series) -> None:
         n_jobs=-1,
         random_state=ml_config["random_state"],
     )
-    sample = to_matrix(X_train.iloc[rows], defaults).astype(np.float32)
+    sample = to_matrix(x_train.iloc[rows], defaults).astype(np.float32)
     forest.fit(sample, target[rows])
     del sample
     _save_model(4, {"estimator": forest})
 
-    _save_model(3, {"estimator": fit_linear_regression(X_train, target, defaults)})
+    _save_model(3, {"estimator": fit_linear_regression(x_train, target, defaults)})

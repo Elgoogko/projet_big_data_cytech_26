@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 import s3fs
 from dotenv import load_dotenv
 
-from machine_learning_exercice5.config import ConfigController, ROOT
+from machine_learning_exercice5.config import ROOT, ConfigController
 
 config = ConfigController.get_config(ROOT / "config.yaml")
 rustfs_config = config.get("rustfs", {})
@@ -140,13 +140,13 @@ def preprocess_data(dataframe: pd.DataFrame) -> pd.DataFrame:
     return dataframe
 
 
-def compute_feature_defaults(X_train: pd.DataFrame) -> pd.Series:
+def compute_feature_defaults(x_train: pd.DataFrame) -> pd.Series:
     """
-    Calculer la valeur de remplacement (moyenne ou mode) de chaque feature.
+    Définir la valeur de remplacement (moyenne ou mode) de chaque feature.
 
     Parameters
     ----------
-    X_train : pandas.DataFrame
+    x_train : pandas.DataFrame
         Features d'entraînement.
 
     Returns
@@ -155,11 +155,11 @@ def compute_feature_defaults(X_train: pd.DataFrame) -> pd.Series:
         Valeur par défaut de chaque feature.
     """
     defaults = {}
-    for column in X_train.columns:
+    for column in x_train.columns:
         if column in ml_config["mean_features"]:
-            method, value = "moyenne", X_train[column].mean()
+            method, value = "moyenne", x_train[column].mean()
         else:
-            method, value = "mode", X_train[column].mode().get(0, 0.0)
+            method, value = "mode", x_train[column].mode().get(0, 0.0)
         defaults[column] = value
         logger.info("Valeur par défaut %s : %.6g (%s)", column, value, method)
     return pd.Series(defaults, dtype=np.float64)
