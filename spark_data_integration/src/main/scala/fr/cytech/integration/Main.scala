@@ -1,6 +1,6 @@
 package fr.cytech.integration
 
-import org.apache.hadoop.fs.{FileSystem, Path}
+import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
 import org.apache.spark.sql.SparkSession
 import org.slf4j.LoggerFactory
 import org.yaml.snakeyaml.Yaml
@@ -11,7 +11,7 @@ import software.amazon.awssdk.services.s3.model.{CreateBucketRequest, HeadBucket
 
 import java.io.File
 import java.net.{HttpURLConnection, URI, URL}
-import java.nio.file.{Files, StandardCopyOption}
+import java.nio.file.{Files, Path, Paths, StandardCopyOption}
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.{Map => JMap}
@@ -31,17 +31,29 @@ object Main {
     private val logger = LoggerFactory.getLogger(getClass)
     private val YearMonthFormatter = DateTimeFormatter.ofPattern("yyyy-MM")
 
-    /** Construit une référence [[java.io.File]] pointant vers le répertoire parent (`../`).
+    // Racine du module
+    private val ModuleRoot: Path = Paths.get(System.getProperty("user.dir")).toAbsolutePath.normalize()
+    // Racine globale du projet
+    private val ProjectRoot: Path = ModuleRoot.getParent
+
+    /** Construit une référence [[java.io.File]] pointant vers un chemin relatif au module.
     *
-    * Préfixe le chemin fourni avec `../` sans vérifier
-    * l'existence du fichier ni tester le répertoire courant.
-    * Suppose que le programme est lancé depuis `spark_data_integration/`, alors que
-    * `.env`, `config.yaml` et `data/` sont à la racine du projet.
+    * Résout et normalise le chemin fourni à partir de `ModuleRoot` (`spark_data_integration/`),
     *
-    * @param path Le chemin relatif cible depuis le répertoire parent.
-    * @return L'objet [[java.io.File]] pointant vers `../<path>`.
+    * @param relativePath Le chemin relatif cible depuis la racine du module.
+    * @return L'objet [[java.io.File]] normalisé pointant vers le chemin résolu dans le module.
     */
-    def parentDirectoryFile(path: String): File = new File(s"../$path")
+    def moduleFile(relativePath: String): File = ModuleRoot.resolve(relativePath).normalize().toFile
+
+    /** Construit une référence [[java.io.File]] pointant vers un chemin relatif à la racine globale du projet.
+    *
+    * Résout et normalise le chemin fourni à partir de `ProjectRoot` (répertoire parent du module),
+    *
+    * @param relativePath Le chemin relatif cible depuis la racine globale du projet.
+    * @return L'objet [[java.io.File]] normalisé pointant vers le chemin résolu à la racine du projet.
+    */
+    def projectFile(relativePath: String): File = ProjectRoot.resolve(relativePath).normalize().toFile
+
 
     /** Lit un fichier d'environnement `.env` et injecte ses variables dans la JVM.
     *
@@ -52,7 +64,7 @@ object Main {
     * @param envFileName Nom ou chemin du fichier d'environnement (par défaut ".env").
     */
     def loadEnvFile(envFileName: String = ".env"): Unit = {
-        val envFile = parentDirectoryFile(envFileName)
+        val envFile = moduleFile(envFileName)
         if (envFile.exists()) {
             Using.resource(Source.fromFile(envFile, "UTF-8")) { source =>
                 for (line <- source.getLines()) {
@@ -73,18 +85,18 @@ object Main {
         }
     }
 
-    /** Charge les identifiants AWS depuis les variables d'environnement depuis le fichier `.env`.
+    /** Charge les identifiants S3 depuis les variables d'environnement depuis le fichier `.env`.
     *
-    * @return Le couple (AWS_ACCESS_KEY, AWS_SECRET_KEY)
+    * @return Le couple (S3_ACCESS_KEY, S3_SECRET_KEY)
     */
     def loadEnvironment(): (String, String) = {
         loadEnvFile(".env")
 
-      val accessKey = Option(System.getProperty("S3_ACCESS_KEY")).getOrElse("")
-      val secretKey = Option(System.getProperty("S3_SECRET_KEY")).getOrElse("")
+        val accessKey = Option(System.getProperty("S3_ACCESS_KEY")).getOrElse("")
+        val secretKey = Option(System.getProperty("S3_SECRET_KEY")).getOrElse("")
 
         if (accessKey.isEmpty || secretKey.isEmpty) {
-            logger.error("Les variables AWS_ACCESS_KEY ou AWS_SECRET_KEY sont introuvables.")
+            logger.error("Les variables S3_ACCESS_KEY ou S3_SECRET_KEY sont introuvables.")
             sys.exit(1)
         }
         (accessKey, secretKey)
@@ -100,7 +112,7 @@ object Main {
     * @return Une `Map[String, Any]` représentant la hiérarchie de configuration.
     */
     def loadConfig(configFileName: String = "config.yaml"): Map[String, Any] = {
-        val configFile = parentDirectoryFile(configFileName)
+        val configFile = moduleFile(configFileName)
         if (!configFile.exists()) {
             logger.error(s"Le fichier de configuration '${configFile.getPath}' n'existe pas.")
             sys.exit(1)
@@ -148,12 +160,16 @@ object Main {
     def checkRemoteFileExists(url: String): Boolean = {
         Try {
             val connection = new URL(url).openConnection().asInstanceOf[HttpURLConnection]
-            connection.setRequestMethod("HEAD")
-            connection.setConnectTimeout(5000)
-            connection.setReadTimeout(5000)
-            connection.getResponseCode == 200
+            try {
+                connection.setRequestMethod("HEAD")
+                connection.setConnectTimeout(5000)
+                connection.setReadTimeout(5000)
+                connection.getResponseCode == 200
+            } finally {
+                connection.disconnect()
+            }
         }.getOrElse(false)
-    }
+        }
 
     /** Télécharge un fichier distant vers le stockage local par transfert de flux (streaming).
     *
@@ -230,9 +246,9 @@ object Main {
     */
     def uploadToRustfs(spark: SparkSession, local: File, s3Path: String): Boolean = {
         Try {
-            val dest = new Path(s3Path)
+            val dest = new HadoopPath(s3Path)
             val fs = FileSystem.get(dest.toUri, spark.sparkContext.hadoopConfiguration)
-            fs.copyFromLocalFile(false, true, new Path(local.toURI), dest)
+            fs.copyFromLocalFile(false, true, new HadoopPath(local.toURI), dest)
         } match {
             case Success(_) =>
                 logger.info(s" Fichier envoyé vers $s3Path")
@@ -291,7 +307,7 @@ object Main {
         ensureBucketExists(spark, bucketName)
 
         // Dossier local data/raw/
-        val rawDir = parentDirectoryFile("data/raw")
+        val rawDir = projectFile("data/raw")
         if (!rawDir.exists()) rawDir.mkdirs()
 
         var downloadedCount = 0
