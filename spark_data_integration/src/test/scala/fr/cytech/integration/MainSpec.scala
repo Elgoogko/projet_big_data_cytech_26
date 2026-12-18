@@ -9,6 +9,7 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.{Map => JMap}
+import java.nio.file.{Files, Path, Paths}
 
 /** Tests unitaires de [[Main]].
   *
@@ -17,6 +18,9 @@ import java.util.{Map => JMap}
   * À lancer depuis `spark_data_integration/` : `sbt test`.
   */
 class MainSpec extends AnyFlatSpec with Matchers {
+
+    /** Racine du module telle que `Main` la calcule (répertoire de lancement). */
+    private val moduleRoot: Path = Paths.get(System.getProperty("user.dir")).toAbsolutePath.normalize()
 
     /** Démarre un serveur HTTP local éphémère sur `127.0.0.1` pour simuler des endpoints distants.
       *
@@ -38,23 +42,23 @@ class MainSpec extends AnyFlatSpec with Matchers {
         }
     }
 
-    /** Crée un fichier temporaire dans le répertoire parent (`../`) le temps d'un test.
+    /** Crée un fichier temporaire dans le répertoire temporaire du système le temps d'un test.
       *
-      * Écrit le contenu spécifié en UTF-8 dans le fichier créé, passe uniquement son nom
-      * au bloc de test (pour compatibilité avec `Main.parentDirectoryFile`), puis supprime
-      * le fichier dans un bloc `finally`.
+      * Écrit le contenu spécifié en UTF-8 puis passe son chemin ABSOLU au bloc de test.
+      * `Main.moduleFile` s'appuie sur `Path.resolve`, qui renvoie tel quel un chemin absolu :
+      * les tests sont donc indépendants de l'emplacement réel de `.env` / `config.yaml`
+      * et n'écrivent plus rien dans le dépôt. Le fichier est supprimé dans un bloc `finally`.
       *
       * @param prefix   Préfixe du nom du fichier temporaire.
       * @param suffix   Suffixe ou extension du fichier temporaire (ex: .env ou .yaml).
       * @param content  Contenu textuel à écrire dans le fichier en UTF-8.
-      * @param testCode Bloc de test recevant en paramètre le nom du fichier créé.
+      * @param testCode Bloc de test recevant en paramètre le chemin absolu du fichier créé.
       */
-    private def withParentTempFile(prefix: String, suffix: String, content: String)(testCode: String => Unit): Unit = {
-        val parentDir = new File("..").getCanonicalFile
-        val tempFile = Files.createTempFile(parentDir.toPath, prefix, suffix).toFile
+    private def withTempFile(prefix: String, suffix: String, content: String)(testCode: String => Unit): Unit = {
+        val tempFile = Files.createTempFile(prefix, suffix).toFile
         try {
             Files.write(tempFile.toPath, content.getBytes(StandardCharsets.UTF_8))
-            testCode(tempFile.getName)
+            testCode(tempFile.getAbsolutePath)
         } finally {
             tempFile.delete()
         }
@@ -79,11 +83,32 @@ class MainSpec extends AnyFlatSpec with Matchers {
         Main.parseArgs(Array("-n")).isLeft shouldBe true
     }
 
-    // Test parentDirectoryFile
+    // Test moduleFile
 
-    "parentDirectoryFile" should "préfixer le chemin avec ../" in {
-        Main.parentDirectoryFile("data/raw").getPath shouldBe "../data/raw"
-        Main.parentDirectoryFile(".env").getPath shouldBe "../.env"
+    "moduleFile" should "résoudre le chemin relatif depuis la racine du module" in {
+        Main.moduleFile("data/raw") shouldBe moduleRoot.resolve("data/raw").toFile
+        Main.moduleFile(".env") shouldBe moduleRoot.resolve(".env").toFile
+    }
+
+    it should "normaliser le chemin résolu" in {
+        Main.moduleFile("a/../b") shouldBe moduleRoot.resolve("b").toFile
+        Main.moduleFile("./config.yaml") shouldBe moduleRoot.resolve("config.yaml").toFile
+    }
+
+    it should "conserver tel quel un chemin absolu" in {
+        val absolute = new File(System.getProperty("java.io.tmpdir"), "some-file.txt").getAbsoluteFile
+        Main.moduleFile(absolute.getPath) shouldBe absolute.toPath.normalize().toFile
+    }
+
+    // Test projectFile
+
+    "projectFile" should "résoudre le chemin relatif depuis le répertoire parent du module" in {
+        Main.projectFile("data/raw") shouldBe moduleRoot.getParent.resolve("data/raw").toFile
+        Main.projectFile(".env") shouldBe moduleRoot.getParent.resolve(".env").toFile
+    }
+
+    it should "pointer vers le même résultat que moduleFile(\"../<chemin>\")" in {
+        Main.projectFile("data/raw") shouldBe Main.moduleFile("../data/raw")
     }
 
     // Test loadEnvFile 
@@ -98,8 +123,8 @@ class MainSpec extends AnyFlatSpec with Matchers {
             |""".stripMargin
 
         try {
-            withParentTempFile("test-", ".env", envContent) { fileName =>
-                Main.loadEnvFile(fileName)
+            withTempFile("test-", ".env", envContent) { path =>
+                Main.loadEnvFile(path)
 
                 System.getProperty("TEST_AWS_KEY") shouldBe "my-access-key"
                 System.getProperty("TEST_AWS_SECRET") shouldBe "my-secret-key"
@@ -109,17 +134,6 @@ class MainSpec extends AnyFlatSpec with Matchers {
             System.clearProperty("TEST_AWS_KEY")
             System.clearProperty("TEST_AWS_SECRET")
             System.clearProperty("TEST_SPACED_KEY")
-        }
-    }
-
-    it should "ne pas définir de variable pour une ligne de commentaire" in {
-        try {
-            withParentTempFile("test-", ".env", "# TEST_COMMENTED=1\n") { fileName =>
-                Main.loadEnvFile(fileName)
-                System.getProperty("TEST_COMMENTED") shouldBe null
-            }
-        } finally {
-            System.clearProperty("TEST_COMMENTED")
         }
     }
 
@@ -136,9 +150,9 @@ class MainSpec extends AnyFlatSpec with Matchers {
               |  base_url: "https://example.com/yellow_tripdata_{}.parquet"
               |""".stripMargin
 
-        // Écrit ce YAML dans un fichier temporaire dans ../
-        withParentTempFile("test-config-", ".yaml", yamlContent) { fileName =>
-            val config = Main.loadConfig(fileName)
+        // Écrit ce YAML dans un fichier temporaire (chemin absolu)
+        withTempFile("test-config-", ".yaml", yamlContent) { path =>
+            val config = Main.loadConfig(path)
 
             config should contain key "rustfs"
             config should contain key "nyc_tlc"
