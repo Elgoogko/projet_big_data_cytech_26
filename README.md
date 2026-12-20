@@ -30,20 +30,22 @@ Projet Big Data de l'année 2026-2027 de CY Tech réalisé par :
 - Scala 2.13.17
 - RustFS
 
+**Besoin d'installer les prérequis ?** Voir le [guide d'installation](guides/INSTALL.md).
+
 ## Lancer le projet
+Toutes les commandes ci-dessous s'exécutent depuis la **racine du projet**, sauf mention contraire.
 
-Avant tout, veillez d'abord lancer les conteneurs docker :
-
-```bash
-docker compose up
-```
-
-Et ajouter le .env :
+Avant tout, veillez d'abord ajouter le .env :
 
 ```bash
 cp .env.example .env
 cp .env.example spark_data_integration/.env
 cp .env.example spark_data_integration_exercice2/.env
+```
+puis lancer les conteneurs docker :
+
+```bash
+docker compose up -d
 ```
 
 ### Ouvrir RustFS
@@ -58,68 +60,12 @@ Pour télécharger les fichiers parquet des N derniers mois disponibles (par dé
 ```bash
 cd spark_data_integration
 sbt "run --nb-months <N>"
+cd ..
 ```
-
-### Validation et intégration des données dans le DataWarhouse - _Exercice 2_
-
-#### Traitement des données
-Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
-
-- RustFS est en cours d'exécution
-- PostgresSQL est en cours d'exécution
-- Le pipeline complet du Data warehouse a été exécuté (les scripts ``creation.sql`` et ``insertion.sql``)
-- Les fichiers `.parquet` sont bien inclus dans RustFS
-- <Optionel> une copie du ``.env`` est disponible dans le dossier ``spark_data_integration_exercice2`` (ou est fournit
-  dans la commande, voir plus bas)
-
-##### Quickstart
-
-Pour lancer directement les deux branches de l'exercice 2 (seulement si non compilé en JAR):
-```bash
-cd spark_data_integration_exercice2
-sbt "run --branch 3"
-```
-
-Explication de la commande complète (si le fichier est compilé en JAR) :
-```bash
-cd spark_data_integration_exercice2
-sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F> --branch <1,2,3>"
-```
-
-Avec:
-
-- `--config` (raccourci `-c`) : le nom de la configuration. Par défaut, se redirige vers `default_config.yaml` dans le
-  fichier `spark_data_integration_exercice2/src/main/ressources`
-- `--env` <Obligatoire> (raccourci `-e`) : si vous avez copié le ``.env`` dans le dossier
-  ``spark_data_integration_exercice2``. Sinon fournir le chemin absolu depuis la racine du disque.
-- `--verbose` <optionel> (raccourci `-v`) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
-  mode).
-    - `N` : Seulement le début et la fin du programme seront affichés
-    - `M` : Affiche les logs d'étapes (normalisation, validation, lecture...)
-    - `F` : Affiche tous les logs possibles.
-- `--branch` <Optionel> (raccourci `-b`) : choix de la branche à exécuter
-    - `1` : Exécute la validation des données (RustFS Seulement)
-    - `2` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
-    - `3` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
-
-
-#### Intégration à la base de données PostgresSQL
-
-L'intégration des données sert à transformer les fichiers `.parquet` créés plus tôt et stockés sur le DataLake RustFS,
-pour les intégrer à la base de données PostgresSQL.
-
-Avant l'exécution du script, vérifier que :
-
-- Les scripts de l'exercice 3 ont été lancés avant (`creation.sql` et `insertion.sql`,
-  voir [Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice
-  3_](###data-warehouse-postgresql-modèle-en-flocon---exercice-3)))
-- RustFS est en cours d'exécution
-- PostgresSQL est en cours d'exécution
-
-Sur Docker Desktop, vous devriez voir les deux conteneurs en cours d'exécution.
-![Docker Desktop Exemple](./reports/images/docker_desktop_exemple.png)
+Par exemple, pour 2 mois : `sbt "run --nb-months 2"`
 
 ### Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice 3_
+L'intégration des données de l'Exercice 2 transforme les fichiers `.parquet` stockés sur RustFS (Exercice 1) pour les charger dans PostgreSQL. Il faut donc préparer la base **avant** l'Exercice 2 : création des tables (`creation.sql`) puis insertion des données de référence (`insertion.sql`).
 #### 1. Démarrer PostgreSQL
 Pour démarrer uniquement la base de données :
 
@@ -171,9 +117,32 @@ Get-Content spark_data_integration_exercice3\insertion.sql | docker compose exec
 - **URL JDBC** : `jdbc:postgresql://postgres:5432/nyc_taxi`
 
 
+### Validation et intégration des données dans le DataWarehouse - _Exercice 2_
+
+#### Traitement des données
+Les conditions suivantes sont nécessaires avant d'exécuter le traitement des données :
+
+- RustFS est en cours d'exécution
+- PostgresSQL est en cours d'exécution
+- Le pipeline complet du Data Warehouse a été exécuté (les scripts ``creation.sql`` et ``insertion.sql``)
+- Les fichiers `.parquet` sont bien inclus dans RustFS
+- <Optionel> une copie du ``.env`` est disponible dans le dossier ``spark_data_integration_exercice2`` (ou est fournit
+  dans la commande, voir plus bas)
+
+##### Quickstart
+
+Pour lancer directement les deux branches de l'exercice 2 (seulement si non compilé en JAR):
+```bash
+cd spark_data_integration_exercice2
+sbt "run --branch 3"
+cd ..
+```
+> Pour l'explication de la commande complète, le mode JAR et les options détaillées (`--config`, `--env`, `--verbose`, `--branch`) : voir [spark_data_integration_exercice2/README.md](spark_data_integration_exercice2/README.md).
+
+
 ### Visualisation et exploration des données - _Exercice 4_
 
-Permet d'explorer et de visualiser les courses de taxis jaunes via un tableau de bord interactif **Streamlit** et un notebook **Marimo**.
+Permet d'explorer et de visualiser les courses de taxis jaunes via un tableau de bord interactif **Streamlit**.
 
 #### Prérequis
 
@@ -188,11 +157,6 @@ uv run streamlit run dataviz_exercice4/app.py
 
 Le tableau de bord est ensuite accessible sur `http://localhost:8501`.
 
-#### 2. Lancer le notebook d'exploration (Marimo)
-
-```bash
-uv run marimo edit notebooks/eda_nyc_taxi.py
-```
 
 ### Implémentation d’un modèle de machine learning - _Exercice 5_
 
@@ -225,7 +189,7 @@ uv run run-data
 
 4 modèles: 
 - prédire toujours la moyenne
-- prédiction basé seulement sur la distance et l'heure, suivant la logique de stadard metered fare
+- prédiction basé seulement sur la distance et l'heure, suivant la logique de standard metered fare
 - régression linéaire
 - forêt aléatoire
 
