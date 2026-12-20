@@ -74,15 +74,16 @@ Les conditions suivantes sont nécessaires avant d'exécuter le traitement des d
 
 ##### Quickstart
 
+Pour lancer directement les deux branches de l'exercice 2 (seulement si non compilé en JAR):
 ```bash
 cd spark_data_integration_exercice2
-sbt "run --config <chemin absolu vers le fichier de config .yaml>"
+sbt "run --branch 3"
 ```
 
-Explication de la commande complète :
+Explication de la commande complète (si le fichier est compilé en JAR) :
 ```bash
 cd spark_data_integration_exercice2
-sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F>"
+sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F> --branch <1,2,3>"
 ```
 
 Avec:
