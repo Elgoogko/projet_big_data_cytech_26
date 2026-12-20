@@ -8,25 +8,27 @@ C'est un premier nettoyage des données.
 Il faut d'abord s'assurer que le conteneur docker RustFS est lancé avec les parquets validés. Ensuite, il faut lancer la
 commande suivante :
 
+Explication de la commande complète (si le fichier est compilé en JAR) :
 ```bash
-sbt run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F>
-
+cd spark_data_integration_exercice2
+sbt "run --config <nom de la config dans ressources> --env <Chemin vers le .env> --verbose <N,M,F> --branch <1,2,3>"
 ```
 
 Avec:
 
-- ```--config``` (raccourci ```-c```) : le nom de la configuration par défaut. En chemin relatif : cherche dans les
-  configurations par défaut dans "ressources". Exemple : ```-c config.yaml``` va chercher le fichier ```config.yaml```
-  sous ```spark_data_integration_exercice2/src/main/resources```, sinon donner le chermin complet depuis la racine du
-  disque.
-- ```--env``` (raccourci ```-e```) : le chemin vers le fichier .env. En chemin relatif : cherche dans le dossier
-  courant. Exemple : ```-e .env``` va chercher le fichier ```.env``` dans le dossier courant, sinon donner le chemin
-  complet depuis la racine du disque.
-- ```--verbose``` (raccourci ```-v```) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
+- `--config` (raccourci `-c`) : le nom de la configuration. Par défaut, se redirige vers `default_config.yaml` dans le
+  fichier `spark_data_integration_exercice2/src/main/ressources`
+- `--env` <Obligatoire> (raccourci `-e`) : si vous avez copié le ``.env`` dans le dossier
+  ``spark_data_integration_exercice2``. Sinon fournir le chemin absolu depuis la racine du disque.
+- `--verbose` <optionel> (raccourci `-v`) : active les logs de débogage (et affiche toutes les erreurs quel que soit le
   mode).
-  - ```N``` : Seulement le début et la fin du programme seront affichés
-  - ```M``` : Affiche les logs d'étapes (normalisation, validation, lecture...)
-  - ```F``` : Affiche tous les logs possibles.
+    - `N` : Seulement le début et la fin du programme seront affichés
+    - `M` : Affiche les logs d'étapes (normalisation, validation, lecture...)
+    - `F` : Affiche tous les logs possibles.
+- `--branch` <Optionel> (raccourci `-b`) : choix de la branche à exécuter
+    - `1` : Exécute la validation des données (RustFS Seulement)
+    - `2` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
+    - `3` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
 
 # Pipeline de traitement
 
