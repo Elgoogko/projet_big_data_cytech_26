@@ -160,15 +160,17 @@ Le tableau de bord est ensuite accessible sur `http://localhost:8501`.
 
 ### Implémentation d’un modèle de machine learning - _Exercice 5_
 
-Les conditions suivantes sont nécessaires avant d'exécuter l'entrainement du modèle :
+Les conditions suivantes sont nécessaires avant d'exécuter l'entraînement du modèle :
 
 - RustFS est en cours d'exécution
 - Les fichiers `.parquet` sont bien inclus dans RustFS avec l'exercice 1
-- Les données dans RustFS ont été traités avec l'exercice 2
+- Les données dans RustFS ont été traitées avec l'exercice 2
 
 Voir `config.yaml` pour les paramètres en détail. 
 
 ##### Quickstart
+
+Cette commande permet de lancer en succession les 3 étapes, on peut aussi lancer les étapes séparément avec les autres commandes. 
 
 ```bash
 uv run run-all
@@ -176,7 +178,7 @@ uv run run-all
 
 #### 1. Prétraitement des données
 
-Ajouts de features supplémentaires ainsi que la suppression des features pas prise en compte. 
+Ajout de features supplémentaires ainsi que suppression des features non prises en compte. 
 Split et sauvegarde des données dans `data\model_input`. 
 
 Depuis la racine du projet, exécuter: 
@@ -189,7 +191,7 @@ uv run run-data
 
 4 modèles: 
 - prédire toujours la moyenne
-- prédiction basé seulement sur la distance et l'heure, suivant la logique de standard metered fare
+- prédiction basée seulement sur la distance et l'heure, suivant la logique de standard metered fare
 - régression linéaire
 - forêt aléatoire
 
@@ -199,7 +201,7 @@ Depuis la racine du projet, exécuter:
 uv run run-model
 ```
 
-#### 3. Visualisation avec streamlit
+#### 3. Visualisation avec Streamlit
 
 Depuis la racine du projet, exécuter: 
 
