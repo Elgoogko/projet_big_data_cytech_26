@@ -30,6 +30,23 @@ Avec:
     - `2` : Exécute l'intégration des données vers PostgresSQL (RustFS et PostgresSQL)
     - `3` : Exécute les deux branches, l'une après l'autre (RustFS et PostgresSQL)
 
+#### Intégration à la base de données PostgresSQL
+
+L'intégration des données sert à transformer les fichiers `.parquet` créés plus tôt et stockés sur le DataLake RustFS,
+pour les intégrer à la base de données PostgresSQL.
+
+Avant l'exécution du script, vérifier que :
+
+- Les scripts de l'exercice 3 ont été lancés avant (`creation.sql` et `insertion.sql`,
+  voir [Data Warehouse PostgreSQL (Modèle en flocon) - _Exercice
+  3_](###data-warehouse-postgresql-modèle-en-flocon---exercice-3)))
+- RustFS est en cours d'exécution
+- PostgresSQL est en cours d'exécution
+
+Sur Docker Desktop, vous devriez voir les deux conteneurs en cours d'exécution.
+![Docker Desktop Exemple](./reports/images/docker_desktop_exemple.png)
+
+
 # Pipeline de traitement
 
 |                      | Données brutes                                             | Normalisation                                                     | Validation                                                                                                                                             | Sauvegarde                                              |
